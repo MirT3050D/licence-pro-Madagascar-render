@@ -22,6 +22,10 @@ class Command(BaseCommand):
                 nom='vendeur',
                 defaults={'label': 'Affilié / Vendeur', 'point': 10}
             )
+            role_cm, _ = Role.objects.get_or_create(
+                nom='community_manager',
+                defaults={'label': 'Gestionnaire de Communauté', 'point': 20}
+            )
 
             # 2. Utilisateurs
             if not Utilisateur.objects.filter(email='admin@licencepro.mg').exists():

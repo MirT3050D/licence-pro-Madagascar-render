@@ -95,6 +95,8 @@ CRUD Vente
                 id
                 id_vente
                 id_produit
+                id_fournisseur (Nullable)
+                numero_commande_fournisseur (Nullable)
                 quantite
                 prix_unitaire
                 date
@@ -125,16 +127,47 @@ Assistant IA
 Tableau de bord
     Affichage
         Sidebar de navigation
-        Cartes KPI : Chiffre d'affaires, Marge nette, Nombre de ventes
+        Cartes KPI : Chiffre d'affaires, Marge nette, Nombre de ventes, Commission Media Buyer
+        Cartes KPI Admin : Total Dépenses, Revenu Net Admin (Marge - Dépenses - Media Buyer)
+        Section Bilan Financier & Revenu Net Administrateur (décomposition visuelle en cascade)
         Graphiques : Évolution des ventes, répartition par méthode de paiement, top produits
         Classement des points par vendeur
     Métier
         Fonction
             Calcul des statistiques et KPI
-            Agrégation des ventes par date et par méthode de paiement
+            Calcul du revenu net de l'administrateur : Marge nette - Dépenses - Media Buyer
+            Agrégation des ventes et dépenses par date et par méthode de paiement / catégorie
             Calcul des points par utilisateur
     Base
-        Vente, Commande, Produit, Methode_Paiement, Utilisateur, Role
+        Vente, Commande, Produit, Methode_Paiement, Utilisateur, Role, Depense, MediaBuyerCommission
+
+CRUD Dépense (Gestion des charges d'exploitation & coûts - Réservé Admin)
+    Affichage
+        Page dédiée (/depenses) accessible via Sidebar Administration
+        Cartes KPIs : Total dépenses, Nombre d'opérations, Dépense moyenne, Poste principal
+        Toolbar avec recherche instantanée, filtre par catégorie et sélecteur de période (Tous, Aujourd'hui, Ce mois, 30 jours, Personnalisé)
+        Tableau moderne et responsive avec badges catégorie, justificatif externe/drive et actions Modifier / Supprimer
+        Modal de création et d'édition d'une dépense avec calcul instantané du montant
+        Modal de confirmation de suppression sécurisée
+    Métier
+        Classe
+            Depense
+                id
+                titre
+                montant
+                date
+                categorie
+                description
+                justificatif
+                beneficiaire
+                cree_par (ForeignKey Utilisateur)
+                created_at
+                updated_at
+        Fonction
+            CRUD ORM & contrôle d'accès strict Administrateur (niveau 50)
+            Endpoint stats avec totaux, moyenne et répartition par catégorie
+    Base
+        Depense, Utilisateur
 
 Login
     Affichage

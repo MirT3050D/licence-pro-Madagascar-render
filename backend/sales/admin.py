@@ -1,10 +1,11 @@
 from django.contrib import admin
-from .models import MethodePaiement, Fournisseur, Vente, Commande, MediaBuyerCommission
+from .models import MethodePaiement, Fournisseur, Vente, Commande, MediaBuyerCommission, CommunityManagerCommission
 
 
 class CommandeInline(admin.TabularInline):
     model = Commande
     extra = 1
+    fields = ('produit', 'fournisseur', 'numero_commande_fournisseur', 'quantite', 'prix_unitaire', 'prix_achat', 'date')
 
 
 @admin.register(MethodePaiement)
@@ -35,9 +36,9 @@ class VenteAdmin(admin.ModelAdmin):
 
 @admin.register(Commande)
 class CommandeAdmin(admin.ModelAdmin):
-    list_display = ('id', 'vente', 'produit', 'quantite', 'prix_unitaire', 'get_sous_total', 'date')
-    list_filter = ('date', 'produit')
-    search_fields = ('produit__nom', 'vente__client__nom')
+    list_display = ('id', 'vente', 'produit', 'fournisseur', 'numero_commande_fournisseur', 'quantite', 'prix_unitaire', 'prix_achat', 'get_sous_total', 'date')
+    list_filter = ('date', 'produit', 'fournisseur')
+    search_fields = ('produit__nom', 'vente__client__nom', 'fournisseur__nom', 'numero_commande_fournisseur')
 
     @admin.display(description='Sous-total')
     def get_sous_total(self, obj):
@@ -47,4 +48,12 @@ class CommandeAdmin(admin.ModelAdmin):
 @admin.register(MediaBuyerCommission)
 class MediaBuyerCommissionAdmin(admin.ModelAdmin):
     list_display = ('id', 'cout_pub', 'regle_ca', 'regle_benefice', 'seuil_marge', 'base_recouvrement', 'is_active', 'updated_at')
+    filter_horizontal = ('provenances',)
+
+
+@admin.register(CommunityManagerCommission)
+class CommunityManagerCommissionAdmin(admin.ModelAdmin):
+    list_display = ('id', 'nom', 'taux_commission', 'date_debut', 'date_fin', 'is_active', 'updated_at')
+    list_filter = ('is_active', 'date_debut', 'date_fin')
+    search_fields = ('nom', 'notes')
     filter_horizontal = ('provenances',)

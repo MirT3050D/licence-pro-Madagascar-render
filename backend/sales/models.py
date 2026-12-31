@@ -118,8 +118,25 @@ class Commande(models.Model):
         db_column='id_produit',
         related_name='commandes'
     )
+    fournisseur = models.ForeignKey(
+        Fournisseur,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        db_column='id_fournisseur',
+        related_name='commandes',
+        verbose_name="Fournisseur"
+    )
+    numero_commande_fournisseur = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        db_column='numero_commande_fournisseur',
+        verbose_name="Numéro de commande fournisseur"
+    )
     quantite = models.PositiveIntegerField(default=1)
     prix_unitaire = models.DecimalField(max_digits=12, decimal_places=2)
+    prix_achat = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
     date = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -129,10 +146,22 @@ class Commande(models.Model):
         indexes = [
             models.Index(fields=['vente'], name='idx_commande_vente'),
             models.Index(fields=['produit'], name='idx_commande_produit'),
+            models.Index(fields=['fournisseur'], name='idx_commande_fournisseur'),
+            models.Index(fields=['numero_commande_fournisseur'], name='idx_cmd_num_cmd_fourn'),
         ]
 
     def __str__(self):
-        return f"{self.quantite}x {self.produit.nom} @ {self.prix_unitaire}"
+        cmd_info = f" [Cmd: {self.numero_commande_fournisseur}]" if self.numero_commande_fournisseur else ""
+        fourn_info = f" [{self.fournisseur.nom}]" if self.fournisseur else ""
+        return f"{self.quantite}x {self.produit.nom}{fourn_info}{cmd_info} @ {self.prix_unitaire}"
+
+    @property
+    def numero_commande(self):
+        return self.numero_commande_fournisseur
+
+    @numero_commande.setter
+    def numero_commande(self, value):
+        self.numero_commande_fournisseur = value
 
     @property
     def sous_total(self):
@@ -190,3 +219,58 @@ class MediaBuyerCommission(models.Model):
 
     def __str__(self):
         return f"Commission MB #{self.id} (Coût pub: {self.cout_pub} Ar, CA: {self.regle_ca}%, Marge: {self.regle_benefice}%)"
+
+
+class CommunityManagerCommission(models.Model):
+    nom = models.CharField(
+        max_length=150,
+        blank=True,
+        default='',
+        verbose_name="Nom / Libellé du CM"
+    )
+    taux_commission = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=20.00,
+        verbose_name="Taux de commission sur marge (%)"
+    )
+    date_debut = models.DateField(
+        default=timezone.now,
+        verbose_name="Date d'application (à partir de)"
+    )
+    date_fin = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name="Date de fin (jusqu'au)"
+    )
+    provenances = models.ManyToManyField(
+        Provenance,
+        blank=True,
+        related_name='cm_commissions',
+        verbose_name="Provenances éligibles"
+    )
+    is_active = models.BooleanField(default=True, verbose_name="Actif")
+    notes = models.TextField(blank=True, null=True, verbose_name="Notes / Description")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'community_manager_commission'
+        verbose_name = 'Commission Gestionnaire de Communauté'
+        verbose_name_plural = 'Commissions Gestionnaire de Communauté'
+        ordering = ['-date_debut', '-id']
+
+    def applies_to_date(self, target_date):
+        if target_date is None:
+            return False
+        if target_date < self.date_debut:
+            return False
+        if self.date_fin is not None and target_date > self.date_fin:
+            return False
+        return True
+
+    def __str__(self):
+        label = f" [{self.nom}]" if self.nom else ""
+        periode = f"du {self.date_debut} au {self.date_fin}" if self.date_fin else f"à partir du {self.date_debut}"
+        return f"Commission CM #{self.id}{label} ({self.taux_commission}% sur marge {periode})"
+

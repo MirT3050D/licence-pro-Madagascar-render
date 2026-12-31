@@ -405,16 +405,16 @@
                 <div class="sale-ref-col">
                   <span class="font-mono font-bold text-primary">#{{ vente.id }}</span>
                   <div
-                    v-if="vente.fournisseur || vente.numero_commande_fournisseur"
+                    v-if="getSaleSuppliersSummary(vente).length || getSaleOrderNumbersSummary(vente).length"
                     class="badge badge-xs supplier-badge-table"
                     :title="getSupplierBadgeTitle(vente)"
                   >
-                    <Truck v-if="vente.fournisseur" :size="10" />
+                    <Truck v-if="getSaleSuppliersSummary(vente).length" :size="10" />
                     <Tag v-else :size="10" />
                     <span class="truncate-tag">
-                      <strong v-if="vente.fournisseur">{{ vente.fournisseur.nom }}</strong>
-                      <span v-if="vente.fournisseur && vente.numero_commande_fournisseur"> · </span>
-                      <span v-if="vente.numero_commande_fournisseur">{{ vente.numero_commande_fournisseur }}</span>
+                      <strong v-if="getSaleSuppliersSummary(vente).length">{{ getSaleSuppliersSummary(vente).join(', ') }}</strong>
+                      <span v-if="getSaleSuppliersSummary(vente).length && getSaleOrderNumbersSummary(vente).length"> · </span>
+                      <span v-if="getSaleOrderNumbersSummary(vente).length">#{{ getSaleOrderNumbersSummary(vente).join(', #') }}</span>
                     </span>
                   </div>
                   <div v-else class="supplier-ref-none" title="Aucun fournisseur renseigné">
@@ -580,19 +580,31 @@
                 <div class="field-label-row">
                   <label class="form-label flex items-center gap-1.5">
                     <Truck :size="13" class="text-primary" />
-                    <span>Fournisseur</span>
+                    <span>Fournisseur global</span>
                     <span class="badge badge-secondary badge-xs">Optionnel</span>
                   </label>
-                  <button type="button" @click="openQuickSupplierModal" class="btn-text-link">
-                    + Nouveau
-                  </button>
+                  <div class="flex items-center gap-2">
+                    <button
+                      v-if="form.fournisseur_id && form.articles.length > 1"
+                      type="button"
+                      @click="applyGlobalSupplierToAll"
+                      class="btn-text-link"
+                      title="Copier ce fournisseur et ce numéro sur chaque produit"
+                    >
+                      ⤓ Appliquer à tous
+                    </button>
+                    <button type="button" @click="openQuickSupplierModal" class="btn-text-link">
+                      + Nouveau
+                    </button>
+                  </div>
                 </div>
                 <SearchableSelect
                   v-model="form.fournisseur_id"
                   :options="supplierOptions"
-                  placeholder="-- Fournisseur (Kinguin, G2A...) --"
+                  placeholder="-- Fournisseur global (Kinguin, G2A...) --"
                   search-placeholder="Rechercher un fournisseur..."
                   allow-clear
+                  @change="onGlobalSupplierChange"
                 />
               </div>
 
@@ -600,10 +612,10 @@
                 <div class="field-label-row">
                   <label class="form-label flex items-center gap-1.5">
                     <Tag :size="13" class="text-primary" />
-                    <span>N° Commande Fournisseur</span>
+                    <span>N° Commande global</span>
                     <span class="badge badge-secondary badge-xs">Optionnel</span>
                   </label>
-                  <span class="field-hint-text">Réf d'achat / reçu</span>
+                  <span class="field-hint-text">Réf d'achat globale / reçu</span>
                 </div>
                 <input
                   v-model="form.numero_commande_fournisseur"
@@ -639,69 +651,99 @@
 
               <!-- Lignes d'articles -->
               <div class="sale-table-body">
-                <div v-for="(line, idx) in form.articles" :key="idx" class="sale-table-row">
-                  <!-- Produit -->
-                  <div class="cell-product">
-                    <SearchableSelect
-                      v-model="line.produit_id"
-                      :options="productOptions"
-                      placeholder="-- Sélectionner le produit --"
-                      search-placeholder="Rechercher un logiciel..."
-                      compact
-                      required
-                      @change="onProductSelect(line)"
-                    />
+                <div v-for="(line, idx) in form.articles" :key="idx" class="sale-table-item-group">
+                  <div class="sale-table-row">
+                    <!-- Produit -->
+                    <div class="cell-product">
+                      <SearchableSelect
+                        v-model="line.produit_id"
+                        :options="productOptions"
+                        placeholder="-- Sélectionner le produit --"
+                        search-placeholder="Rechercher un logiciel..."
+                        compact
+                        required
+                        @change="onProductSelect(line)"
+                      />
+                    </div>
+
+                    <!-- Quantité -->
+                    <div class="cell-qty">
+                      <input
+                        v-model.number="line.quantite"
+                        type="number"
+                        min="1"
+                        required
+                        class="form-input"
+                      />
+                    </div>
+
+                    <!-- Prix unitaire -->
+                    <div class="cell-price">
+                      <input
+                        v-model.number="line.prix_unitaire"
+                        type="number"
+                        min="0"
+                        step="100"
+                        required
+                        class="form-input"
+                        placeholder="Prix unitaire"
+                      />
+                      <button
+                        v-if="getActivePrice(line.produit_id) !== null && line.prix_unitaire !== Number(getActivePrice(line.produit_id))"
+                        type="button"
+                        @click="resetToActivePrice(line)"
+                        class="price-reset-hint"
+                        title="Rétablir au prix actif du catalogue"
+                      >
+                        ↺ Prix actif ({{ formatPrice(getActivePrice(line.produit_id)) }})
+                      </button>
+                    </div>
+
+                    <!-- Sous-total -->
+                    <div class="cell-subtotal">
+                      {{ formatPrice((line.quantite || 0) * (line.prix_unitaire || 0)) }}
+                    </div>
+
+                    <!-- Suppression -->
+                    <div class="cell-action">
+                      <button
+                        v-if="form.articles.length > 1"
+                        @click="removeArticleLine(idx)"
+                        type="button"
+                        class="btn-icon btn-danger-icon"
+                        title="Supprimer cette ligne"
+                      >
+                        <Trash2 :size="15" />
+                      </button>
+                    </div>
                   </div>
 
-                  <!-- Quantité -->
-                  <div class="cell-qty">
-                    <input
-                      v-model.number="line.quantite"
-                      type="number"
-                      min="1"
-                      required
-                      class="form-input"
-                    />
-                  </div>
-
-                  <!-- Prix unitaire -->
-                  <div class="cell-price">
-                    <input
-                      v-model.number="line.prix_unitaire"
-                      type="number"
-                      min="0"
-                      step="100"
-                      required
-                      class="form-input"
-                      placeholder="Prix unitaire"
-                    />
-                    <button
-                      v-if="getActivePrice(line.produit_id) !== null && line.prix_unitaire !== Number(getActivePrice(line.produit_id))"
-                      type="button"
-                      @click="resetToActivePrice(line)"
-                      class="price-reset-hint"
-                      title="Rétablir au prix actif du catalogue"
-                    >
-                      ↺ Prix actif ({{ formatPrice(getActivePrice(line.produit_id)) }})
-                    </button>
-                  </div>
-
-                  <!-- Sous-total -->
-                  <div class="cell-subtotal">
-                    {{ formatPrice((line.quantite || 0) * (line.prix_unitaire || 0)) }}
-                  </div>
-
-                  <!-- Suppression -->
-                  <div class="cell-action">
-                    <button
-                      v-if="form.articles.length > 1"
-                      @click="removeArticleLine(idx)"
-                      type="button"
-                      class="btn-icon btn-danger-icon"
-                      title="Supprimer cette ligne"
-                    >
-                      <Trash2 :size="15" />
-                    </button>
+                  <!-- Traçabilité fournisseur & N° commande spécifique pour ce produit -->
+                  <div class="sale-item-supplier-bar">
+                    <div class="supplier-bar-left">
+                      <Truck :size="12" class="text-primary flex-shrink-0" />
+                      <span class="supplier-bar-title">Fournisseur & Commande de ce produit :</span>
+                    </div>
+                    <div class="supplier-bar-fields">
+                      <div class="supplier-bar-select-wrap">
+                        <select v-model="line.fournisseur_id" class="form-select form-select-xs supplier-inline-dropdown">
+                          <option :value="null">-- Fournisseur spécifique (optionnel) --</option>
+                          <option v-for="s in suppliersList" :key="s.id" :value="s.id">
+                            🏢 {{ s.nom }}
+                          </option>
+                        </select>
+                      </div>
+                      <div class="supplier-bar-input-wrap">
+                        <Tag :size="11" class="text-muted input-icon-inside" />
+                        <input
+                          v-model="line.numero_commande_fournisseur"
+                          type="text"
+                          class="form-input form-input-xs font-mono supplier-order-input"
+                          placeholder="N° Commande (ex: CMD-1234)"
+                          title="Numéro de commande d'achat auprès du fournisseur pour ce produit"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -765,24 +807,19 @@
             </div>
             <div>
               <span class="text-xs text-muted">FOURNISSEUR & ACHAT</span>
-              <div v-if="selectedSale.fournisseur || selectedSale.numero_commande_fournisseur" class="flex flex-col gap-1 mt-0.5">
-                <div v-if="selectedSale.fournisseur" class="flex items-center gap-1.5">
-                  <span class="badge badge-primary badge-xs font-bold">{{ selectedSale.fournisseur.nom }}</span>
-                  <a
-                    v-if="selectedSale.fournisseur.site_web"
-                    :href="normalizeUrl(selectedSale.fournisseur.site_web)"
-                    target="_blank"
-                    class="text-primary hover:underline text-xs flex items-center gap-0.5"
-                    title="Accéder au portail fournisseur"
-                  >
-                    <ExternalLink :size="11" />
-                  </a>
+              <div v-if="getSaleSuppliersSummary(selectedSale).length || getSaleOrderNumbersSummary(selectedSale).length" class="flex flex-col gap-1 mt-0.5">
+                <div v-if="getSaleSuppliersSummary(selectedSale).length" class="flex items-center gap-1.5 flex-wrap">
+                  <span v-for="supName in getSaleSuppliersSummary(selectedSale)" :key="supName" class="badge badge-primary badge-xs font-bold">
+                    {{ supName }}
+                  </span>
                 </div>
-                <div v-if="selectedSale.numero_commande_fournisseur" class="flex items-center gap-1.5">
-                  <span class="font-mono text-xs font-bold text-secondary">#{{ selectedSale.numero_commande_fournisseur }}</span>
-                  <button @click="copyText(selectedSale.numero_commande_fournisseur, 'N° commande fournisseur copié !')" class="btn-copy-mini" title="Copier le numéro">
-                    <Copy :size="12" />
-                  </button>
+                <div v-if="getSaleOrderNumbersSummary(selectedSale).length" class="flex items-center gap-1.5 flex-wrap">
+                  <span v-for="orderNum in getSaleOrderNumbersSummary(selectedSale)" :key="orderNum" class="font-mono text-xs font-bold text-secondary flex items-center gap-1">
+                    #{{ orderNum }}
+                    <button @click="copyText(orderNum, 'N° commande copié !')" class="btn-copy-mini" title="Copier le numéro">
+                      <Copy :size="11" />
+                    </button>
+                  </span>
                 </div>
               </div>
               <div v-else class="text-xs text-muted italic flex items-center gap-1 mt-0.5">
@@ -812,6 +849,34 @@
                 <div class="item-name-col">
                   <strong>{{ cmd.produit_nom || cmd.produit?.nom }}</strong>
                   <p class="text-xs text-muted" v-if="cmd.produit?.description">{{ cmd.produit?.description }}</p>
+                  <div v-if="cmd.fournisseur || cmd.numero_commande_fournisseur" class="item-supplier-badge-row">
+                    <span v-if="cmd.fournisseur" class="badge badge-primary badge-xs flex items-center gap-1 font-semibold" :title="'Fournisseur: ' + cmd.fournisseur.nom">
+                      <Truck :size="10" />
+                      <span>{{ cmd.fournisseur.nom }}</span>
+                      <a
+                        v-if="cmd.fournisseur.site_web"
+                        :href="normalizeUrl(cmd.fournisseur.site_web)"
+                        target="_blank"
+                        @click.stop
+                        class="text-xs hover:underline ml-0.5"
+                        title="Ouvrir le portail"
+                      >
+                        <ExternalLink :size="10" />
+                      </a>
+                    </span>
+                    <span v-if="cmd.numero_commande_fournisseur" class="badge badge-secondary badge-xs font-mono font-bold flex items-center gap-1">
+                      <Tag :size="10" />
+                      <span>#{{ cmd.numero_commande_fournisseur }}</span>
+                      <button
+                        type="button"
+                        @click="copyText(cmd.numero_commande_fournisseur, 'N° commande fournisseur copié !')"
+                        class="btn-copy-mini"
+                        title="Copier le numéro"
+                      >
+                        <Copy :size="10" />
+                      </button>
+                    </span>
+                  </div>
                 </div>
               </div>
               <div class="item-calc-col">
@@ -903,7 +968,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   Plus,
@@ -1148,7 +1213,7 @@ const paymentMethodOptions = computed(() => {
   })
 })
 
-// Tri interactif multicritère
+// Tri interactif multicritère instantané (en mémoire)
 function toggleSort(field) {
   if (currentSort.value.field === field) {
     currentSort.value.direction = currentSort.value.direction === 'asc' ? 'desc' : 'asc'
@@ -1157,13 +1222,11 @@ function toggleSort(field) {
     currentSort.value.direction = (field === 'date' || field === 'total' || field === 'id' || field === 'articles') ? 'desc' : 'asc'
   }
   sortSelectValue.value = `${currentSort.value.field}-${currentSort.value.direction}`
-  fetchSales()
 }
 
 function onSortSelectChange() {
   const [field, direction] = sortSelectValue.value.split('-')
   currentSort.value = { field, direction }
-  fetchSales()
 }
 
 // Tri côté client dynamique instantané (enrichi avec le tri serveur)
@@ -1368,22 +1431,25 @@ function clearSearch() {
   fetchSales()
 }
 
+const pad = (n) => String(n).padStart(2, '0')
+const formatLocalDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
 function setPeriodPreset(preset) {
   activePeriodPreset.value = preset
   const now = new Date()
 
   if (preset === 'today') {
-    const ymd = now.toISOString().split('T')[0]
+    const ymd = formatLocalDate(now)
     filters.value.date_debut = ymd
     filters.value.date_fin = ymd
   } else if (preset === '7d') {
-    const past = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-    filters.value.date_debut = past.toISOString().split('T')[0]
-    filters.value.date_fin = now.toISOString().split('T')[0]
+    const past = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7)
+    filters.value.date_debut = formatLocalDate(past)
+    filters.value.date_fin = formatLocalDate(now)
   } else if (preset === 'month') {
     const firstDay = new Date(now.getFullYear(), now.getMonth(), 1)
-    filters.value.date_debut = firstDay.toISOString().split('T')[0]
-    filters.value.date_fin = now.toISOString().split('T')[0]
+    filters.value.date_debut = formatLocalDate(firstDay)
+    filters.value.date_fin = formatLocalDate(now)
   } else {
     // all
     filters.value.date_debut = ''
@@ -1393,6 +1459,11 @@ function setPeriodPreset(preset) {
 }
 
 function onCustomDateChange() {
+  if (filters.value.date_debut && filters.value.date_fin && filters.value.date_debut > filters.value.date_fin) {
+    const temp = filters.value.date_debut
+    filters.value.date_debut = filters.value.date_fin
+    filters.value.date_fin = temp
+  }
   activePeriodPreset.value = 'custom'
   fetchSales()
 }
@@ -1480,7 +1551,9 @@ async function openCreateSaleModal() {
           return {
             produit_id: a.produit_id,
             quantite: a.quantite || 1,
-            prix_unitaire: a.prix_unitaire !== undefined ? Number(a.prix_unitaire) : activePrice
+            prix_unitaire: a.prix_unitaire !== undefined ? Number(a.prix_unitaire) : activePrice,
+            fournisseur_id: a.fournisseur_id ? Number(a.fournisseur_id) : (form.value.fournisseur_id ? Number(form.value.fournisseur_id) : null),
+            numero_commande_fournisseur: a.numero_commande_fournisseur || ''
           }
         })
       } else {
@@ -1488,7 +1561,9 @@ async function openCreateSaleModal() {
         form.value.articles = [{
           produit_id: defaultProd?.id || '',
           quantite: 1,
-          prix_unitaire: defaultProd?.prix_actif ? Number(defaultProd.prix_actif) : 0
+          prix_unitaire: defaultProd?.prix_actif ? Number(defaultProd.prix_actif) : 0,
+          fournisseur_id: form.value.fournisseur_id ? Number(form.value.fournisseur_id) : null,
+          numero_commande_fournisseur: ''
         }]
       }
     } catch (e) {
@@ -1520,13 +1595,17 @@ function openEditSaleModal(vente) {
       ? vente.commandes.map(cmd => ({
           produit_id: cmd.produit?.id || cmd.produit,
           quantite: cmd.quantite || 1,
-          prix_unitaire: Number(cmd.prix_unitaire || 0)
+          prix_unitaire: Number(cmd.prix_unitaire || 0),
+          fournisseur_id: cmd.fournisseur?.id || cmd.fournisseur_id || (vente.fournisseur?.id || null),
+          numero_commande_fournisseur: cmd.numero_commande_fournisseur || cmd.numero_commande || (vente.numero_commande_fournisseur || '')
         }))
       : [
           {
             produit_id: productsList.value[0]?.id || '',
             quantite: 1,
-            prix_unitaire: Number(productsList.value[0]?.prix_actif || 0)
+            prix_unitaire: Number(productsList.value[0]?.prix_actif || 0),
+            fournisseur_id: null,
+            numero_commande_fournisseur: ''
           }
         ]
   }
@@ -1548,7 +1627,9 @@ function resetForm() {
       {
         produit_id: defaultProduct?.id || '',
         quantite: 1,
-        prix_unitaire: defaultProduct?.prix_actif ? Number(defaultProduct.prix_actif) : 0
+        prix_unitaire: defaultProduct?.prix_actif ? Number(defaultProduct.prix_actif) : 0,
+        fournisseur_id: null,
+        numero_commande_fournisseur: ''
       }
     ]
   }
@@ -1559,8 +1640,28 @@ function addArticleLine() {
   form.value.articles.push({
     produit_id: defaultProduct?.id || '',
     quantite: 1,
-    prix_unitaire: defaultProduct?.prix_actif ? Number(defaultProduct.prix_actif) : 0
+    prix_unitaire: defaultProduct?.prix_actif ? Number(defaultProduct.prix_actif) : 0,
+    fournisseur_id: form.value.fournisseur_id ? Number(form.value.fournisseur_id) : null,
+    numero_commande_fournisseur: form.value.numero_commande_fournisseur || ''
   })
+}
+
+function applyGlobalSupplierToAll() {
+  if (!form.value.fournisseur_id && !form.value.numero_commande_fournisseur) return
+  form.value.articles.forEach(art => {
+    if (form.value.fournisseur_id) art.fournisseur_id = Number(form.value.fournisseur_id)
+    if (form.value.numero_commande_fournisseur) art.numero_commande_fournisseur = form.value.numero_commande_fournisseur
+  })
+}
+
+function onGlobalSupplierChange() {
+  if (form.value.fournisseur_id) {
+    form.value.articles.forEach(art => {
+      if (!art.fournisseur_id) {
+        art.fournisseur_id = Number(form.value.fournisseur_id)
+      }
+    })
+  }
 }
 
 function removeArticleLine(idx) {
@@ -1612,7 +1713,9 @@ async function submitCreateSale() {
       articles: form.value.articles.map(a => ({
         produit_id: a.produit_id,
         quantite: a.quantite,
-        prix_unitaire: a.prix_unitaire
+        prix_unitaire: a.prix_unitaire,
+        fournisseur_id: a.fournisseur_id ? Number(a.fournisseur_id) : null,
+        numero_commande_fournisseur: a.numero_commande_fournisseur ? a.numero_commande_fournisseur.trim() : null
       }))
     }
 
@@ -1675,10 +1778,45 @@ function formatDateTime(dateStr) {
   })
 }
 
+function getSaleSuppliersSummary(vente) {
+  if (!vente) return []
+  const suppliers = []
+  if (vente.fournisseur?.nom) {
+    suppliers.push(vente.fournisseur.nom)
+  }
+  if (Array.isArray(vente.commandes)) {
+    for (const cmd of vente.commandes) {
+      if (cmd.fournisseur?.nom && !suppliers.includes(cmd.fournisseur.nom)) {
+        suppliers.push(cmd.fournisseur.nom)
+      }
+    }
+  }
+  return suppliers
+}
+
+function getSaleOrderNumbersSummary(vente) {
+  if (!vente) return []
+  const orders = []
+  if (vente.numero_commande_fournisseur) {
+    orders.push(vente.numero_commande_fournisseur)
+  }
+  if (Array.isArray(vente.commandes)) {
+    for (const cmd of vente.commandes) {
+      const num = cmd.numero_commande_fournisseur || cmd.numero_commande
+      if (num && !orders.includes(num)) {
+        orders.push(num)
+      }
+    }
+  }
+  return orders
+}
+
 function getSupplierBadgeTitle(vente) {
   const parts = []
-  if (vente.fournisseur?.nom) parts.push(`Fournisseur: ${vente.fournisseur.nom}`)
-  if (vente.numero_commande_fournisseur) parts.push(`N° Cmd: ${vente.numero_commande_fournisseur}`)
+  const sups = getSaleSuppliersSummary(vente)
+  const cmds = getSaleOrderNumbersSummary(vente)
+  if (sups.length) parts.push(`Fournisseur(s): ${sups.join(', ')}`)
+  if (cmds.length) parts.push(`N° Cmd: ${cmds.join(', ')}`)
   return parts.join(' | ') || 'Fournisseur'
 }
 
@@ -1730,7 +1868,12 @@ watch(() => route.query.vendeur, (vId) => {
   }
 })
 
+function onSyncEvent() {
+  fetchSales()
+}
+
 onMounted(async () => {
+  window.addEventListener('database-synced', onSyncEvent)
   if (route.query.vendeur) {
     filters.value.vendeur = route.query.vendeur
   }
@@ -1739,6 +1882,10 @@ onMounted(async () => {
   if (route.query.action === 'nouvelle') {
     openCreateSaleModal()
   }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('database-synced', onSyncEvent)
 })
 </script>
 
@@ -2827,5 +2974,130 @@ onMounted(async () => {
 
 .quick-supplier-modal {
   max-width: 440px;
+}
+
+/* 5. ITEM-LEVEL SUPPLIER & ORDER TRACEABILITY */
+.sale-table-item-group {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  transition: background var(--transition-fast);
+}
+
+.sale-table-item-group:last-child {
+  border-bottom: none;
+}
+
+.sale-table-item-group:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.sale-item-supplier-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.35rem 1.25rem 0.65rem 1.25rem;
+  background: rgba(0, 210, 255, 0.02);
+  font-size: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.supplier-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.supplier-bar-title {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+
+.supplier-bar-fields {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: 1;
+  max-width: 580px;
+}
+
+.supplier-bar-select-wrap {
+  flex: 1;
+  min-width: 170px;
+}
+
+.supplier-inline-dropdown {
+  width: 100%;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
+  height: 30px;
+  background: rgba(9, 19, 34, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-main);
+  outline: none;
+  transition: border-color var(--transition-fast);
+}
+
+.supplier-inline-dropdown:focus {
+  border-color: var(--primary);
+}
+
+.supplier-bar-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 160px;
+}
+
+.input-icon-inside {
+  position: absolute;
+  left: 0.55rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.supplier-order-input {
+  width: 100%;
+  padding: 0.25rem 0.6rem 0.25rem 1.7rem;
+  font-size: 0.75rem;
+  height: 30px;
+  background: rgba(9, 19, 34, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-main);
+  outline: none;
+  transition: border-color var(--transition-fast);
+}
+
+.supplier-order-input:focus {
+  border-color: var(--primary);
+}
+
+.item-supplier-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-top: 0.35rem;
+}
+
+.btn-copy-mini {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.8;
+  transition: opacity 0.2s;
+}
+
+.btn-copy-mini:hover {
+  opacity: 1;
 }
 </style>

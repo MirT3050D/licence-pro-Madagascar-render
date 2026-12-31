@@ -19,6 +19,20 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 )
 
+function redirectToLogin() {
+  localStorage.removeItem('access_token')
+  localStorage.removeItem('refresh_token')
+  localStorage.removeItem('user')
+
+  if (typeof window !== 'undefined') {
+    if (window.location.protocol === 'file:') {
+      window.location.hash = '#/login'
+    } else {
+      window.location.href = '/login'
+    }
+  }
+}
+
 // Response interceptor to handle token refresh
 apiClient.interceptors.response.use(
   (response) => response,
@@ -31,7 +45,8 @@ apiClient.interceptors.response.use(
 
       if (refreshToken) {
         try {
-          const res = await axios.post('/api/auth/refresh/', {
+          const refreshUrl = `${apiClient.defaults.baseURL.replace(/\/$/, '')}/auth/refresh/`
+          const res = await axios.post(refreshUrl, {
             refresh: refreshToken,
           })
           const newAccess = res.data.access
@@ -39,16 +54,10 @@ apiClient.interceptors.response.use(
           originalRequest.headers.Authorization = `Bearer ${newAccess}`
           return apiClient(originalRequest)
         } catch (refreshErr) {
-          localStorage.removeItem('access_token')
-          localStorage.removeItem('refresh_token')
-          localStorage.removeItem('user')
-          window.location.href = '/login'
+          redirectToLogin()
         }
       } else {
-        localStorage.removeItem('access_token')
-        localStorage.removeItem('refresh_token')
-        localStorage.removeItem('user')
-        window.location.href = '/login'
+        redirectToLogin()
       }
     }
     return Promise.reject(error)

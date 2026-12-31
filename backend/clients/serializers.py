@@ -40,3 +40,17 @@ class ClientSerializer(serializers.ModelSerializer):
 
     def get_total_achats(self, obj):
         return sum(v.total for v in obj.ventes.all())
+
+
+class ProvenanceSimpleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Provenance
+        fields = ['id', 'label']
+
+
+class ClientSimpleSerializer(serializers.ModelSerializer):
+    provenance = ProvenanceSimpleSerializer(read_only=True)
+
+    class Meta:
+        model = Client
+        fields = ['id', 'nom', 'numero', 'provenance']

@@ -109,13 +109,17 @@ CREATE TABLE commande (
     id SERIAL PRIMARY KEY,
     id_vente INTEGER NOT NULL,
     id_produit INTEGER NOT NULL,
+    id_fournisseur INTEGER,
+    numero_commande_fournisseur VARCHAR(100),
     quantite INTEGER NOT NULL DEFAULT 1 CHECK (quantite > 0),
     prix_unitaire NUMERIC(12, 2) NOT NULL,
     date TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_commande_vente FOREIGN KEY (id_vente) 
         REFERENCES vente(id) ON UPDATE CASCADE ON DELETE CASCADE,
     CONSTRAINT fk_commande_produit FOREIGN KEY (id_produit) 
-        REFERENCES produit(id) ON UPDATE CASCADE ON DELETE RESTRICT
+        REFERENCES produit(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_commande_fournisseur FOREIGN KEY (id_fournisseur)
+        REFERENCES fournisseur(id) ON UPDATE CASCADE ON DELETE SET NULL
 );
 
 -- Index pour optimiser les requêtes du Dashboard, calculs de trésorerie et statistiques
@@ -123,7 +127,10 @@ CREATE INDEX idx_vente_date ON vente(date);
 CREATE INDEX idx_vente_client ON vente(id_client);
 CREATE INDEX idx_vente_user ON vente(id_user_affilie);
 CREATE INDEX idx_vente_paiement ON vente(id_methode_paiement);
+CREATE INDEX idx_vente_fournisseur ON vente(id_fournisseur);
 CREATE INDEX idx_vente_num_cmd_fourn ON vente(numero_commande_fournisseur);
 CREATE INDEX idx_commande_vente ON commande(id_vente);
 CREATE INDEX idx_commande_produit ON commande(id_produit);
+CREATE INDEX idx_commande_fournisseur ON commande(id_fournisseur);
+CREATE INDEX idx_commande_num_cmd_fourn ON commande(numero_commande_fournisseur);
 CREATE INDEX idx_prix_produit_active ON prix(id_produit, is_active);

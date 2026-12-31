@@ -73,11 +73,13 @@ const router = createRouter({
 })
 
 router.beforeEach((to, from, next) => {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, isSuperAdmin } = useAuth()
 
   if (!to.meta.public && !isAuthenticated.value) {
     next({ name: 'login' })
   } else if (to.name === 'login' && isAuthenticated.value) {
+    next({ name: 'dashboard' })
+  } else if (to.meta.requiresAdmin && !isSuperAdmin.value) {
     next({ name: 'dashboard' })
   } else {
     next()

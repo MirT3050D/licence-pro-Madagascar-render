@@ -8,6 +8,7 @@ class Produit(models.Model):
     lien_achat = models.TextField(blank=True, null=True)
     prix_achat = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'produit'
@@ -32,6 +33,7 @@ class Prix(models.Model):
     )
     prix = models.DecimalField(max_digits=12, decimal_places=2)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:

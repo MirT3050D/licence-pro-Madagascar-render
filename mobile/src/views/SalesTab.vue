@@ -121,11 +121,11 @@
             >
               {{ cmd.quantite }}x {{ cmd.produit_nom }}
             </span>
-            <span v-if="sale.fournisseur || sale.numero_commande_fournisseur" class="item-tag supplier-order-tag" :title="'Fournisseur : ' + (sale.fournisseur?.nom || 'Non spécifié')">
+            <span v-if="getSaleSuppliersSummary(sale).length || getSaleOrderNumbersSummary(sale).length" class="item-tag supplier-order-tag" :title="'Fournisseur(s) : ' + (getSaleSuppliersSummary(sale).join(', ') || 'Non spécifié')">
               <ion-icon :icon="pricetagOutline" class="tag-icon-sm" />
-              <span v-if="sale.fournisseur" class="font-bold">{{ sale.fournisseur.nom }}</span>
-              <span v-if="sale.fournisseur && sale.numero_commande_fournisseur"> · </span>
-              <span v-if="sale.numero_commande_fournisseur">#{{ sale.numero_commande_fournisseur }}</span>
+              <span v-if="getSaleSuppliersSummary(sale).length" class="font-bold">{{ getSaleSuppliersSummary(sale).join(', ') }}</span>
+              <span v-if="getSaleSuppliersSummary(sale).length && getSaleOrderNumbersSummary(sale).length"> · </span>
+              <span v-if="getSaleOrderNumbersSummary(sale).length">#{{ getSaleOrderNumbersSummary(sale).join(', #') }}</span>
             </span>
           </div>
 
@@ -144,29 +144,44 @@
                   📞 {{ sale.client.numero }}
                 </a>
               </div>
-              <div class="detail-row" v-if="sale.fournisseur">
-                <span class="lbl">Fournisseur :</span>
+              <div class="detail-row" v-if="getSaleSuppliersSummary(sale).length">
+                <span class="lbl">Fournisseur(s) :</span>
                 <span class="val font-bold text-teal flex-inline items-center gap-1">
-                  {{ sale.fournisseur.nom }}
-                  <a v-if="sale.fournisseur.site_web" :href="sale.fournisseur.site_web" target="_blank" @click.stop class="link-external-icon" title="Ouvrir le portail">
-                    <ion-icon :icon="openOutline" />
-                  </a>
+                  {{ getSaleSuppliersSummary(sale).join(', ') }}
                 </span>
               </div>
-              <div class="detail-row">
-                <span class="lbl">Cmd Fournisseur :</span>
-                <span v-if="sale.numero_commande_fournisseur" class="val supplier-val">
-                  <span class="font-mono font-bold">{{ sale.numero_commande_fournisseur }}</span>
-                  <button type="button" @click.stop="copySupplierNumber(sale.numero_commande_fournisseur)" class="btn-copy-mini-chip" title="Copier le numéro">
-                    <ion-icon :icon="copyOutline" />
-                  </button>
+              <div class="detail-row" v-if="getSaleOrderNumbersSummary(sale).length">
+                <span class="lbl">Réf Achat(s) :</span>
+                <span class="val font-mono font-bold text-teal flex-inline items-center gap-1">
+                  #{{ getSaleOrderNumbersSummary(sale).join(', #') }}
                 </span>
-                <span v-else class="val text-muted italic flex-inline items-center gap-1">
-                  Non renseigné
-                  <button v-if="canEditSale(sale)" type="button" @click.stop="openEditSale(sale)" class="btn-inline-add-mobile">
-                    + Ajouter
-                  </button>
-                </span>
+              </div>
+            </div>
+
+            <!-- Liste détaillée des articles et fournisseurs -->
+            <div class="ordered-articles-detail-box" v-if="sale.commandes && sale.commandes.length">
+              <div class="articles-detail-header">
+                <strong>Articles commandés & Traçabilité :</strong>
+              </div>
+              <div v-for="cmd in sale.commandes" :key="cmd.id" class="article-detail-card">
+                <div class="article-detail-title-row">
+                  <span class="article-detail-name"><b>{{ cmd.quantite }}x</b> {{ cmd.produit_nom }}</span>
+                  <span class="article-detail-subtotal">{{ formatPrice(cmd.sous_total || (cmd.quantite * cmd.prix_unitaire)) }}</span>
+                </div>
+                <div v-if="cmd.fournisseur || cmd.numero_commande_fournisseur" class="article-detail-supplier-row">
+                  <span v-if="cmd.fournisseur" class="article-supplier-chip">
+                    🏢 {{ cmd.fournisseur.nom }}
+                    <a v-if="cmd.fournisseur.site_web" :href="cmd.fournisseur.site_web" target="_blank" @click.stop class="link-external-icon">
+                      <ion-icon :icon="openOutline" />
+                    </a>
+                  </span>
+                  <span v-if="cmd.numero_commande_fournisseur" class="article-order-chip font-mono">
+                    #{{ cmd.numero_commande_fournisseur }}
+                    <button type="button" @click.stop="copySupplierNumber(cmd.numero_commande_fournisseur)" class="btn-copy-mini-chip" title="Copier le numéro">
+                      <ion-icon :icon="copyOutline" />
+                    </button>
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -298,6 +313,39 @@ function canEditSale(sale) {
   return isSuperAdmin.value || (user.value?.id && (sale.user_affilie?.id === user.value.id || sale.user_affilie === user.value.id))
 }
 
+function getSaleSuppliersSummary(sale) {
+  if (!sale) return []
+  const suppliers = []
+  if (sale.fournisseur?.nom) {
+    suppliers.push(sale.fournisseur.nom)
+  }
+  if (Array.isArray(sale.commandes)) {
+    for (const cmd of sale.commandes) {
+      if (cmd.fournisseur?.nom && !suppliers.includes(cmd.fournisseur.nom)) {
+        suppliers.push(cmd.fournisseur.nom)
+      }
+    }
+  }
+  return suppliers
+}
+
+function getSaleOrderNumbersSummary(sale) {
+  if (!sale) return []
+  const orders = []
+  if (sale.numero_commande_fournisseur) {
+    orders.push(sale.numero_commande_fournisseur)
+  }
+  if (Array.isArray(sale.commandes)) {
+    for (const cmd of sale.commandes) {
+      const num = cmd.numero_commande_fournisseur || cmd.numero_commande
+      if (num && !orders.includes(num)) {
+        orders.push(num)
+      }
+    }
+  }
+  return orders
+}
+
 function openNewSale() {
   saleToEdit.value = null
   isSaleModalOpen.value = true
@@ -376,14 +424,17 @@ async function fetchSales() {
     }
 
     const today = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    const formatLocalDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
     if (activePeriod.value === 'today') {
-      params.date_debut = today.toISOString().split('T')[0]
+      params.date_debut = formatLocalDate(today)
     } else if (activePeriod.value === '7d') {
-      const past = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
-      params.date_debut = past.toISOString().split('T')[0]
+      const past = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7)
+      params.date_debut = formatLocalDate(past)
     } else if (activePeriod.value === '30d') {
-      const past = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-      params.date_debut = past.toISOString().split('T')[0]
+      const past = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 30)
+      params.date_debut = formatLocalDate(past)
     }
 
     const res = await apiClient.get('/ventes/', { params })
@@ -747,6 +798,111 @@ onMounted(() => {
   color: #38BDF8;
   text-decoration: none;
   font-weight: 600;
+}
+
+/* Articles & Traceability details */
+.ordered-articles-detail-box {
+  margin-top: 10px;
+  background: rgba(15, 23, 42, 0.6);
+  border-radius: 10px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.articles-detail-header {
+  font-size: 0.78rem;
+  color: #94A3B8;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.article-detail-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+}
+
+.article-detail-card:last-child {
+  margin-bottom: 0;
+}
+
+.article-detail-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+  color: #F8FAFC;
+}
+
+.article-detail-subtotal {
+  font-weight: 700;
+  color: #38BDF8;
+}
+
+.article-detail-supplier-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.72rem;
+}
+
+.article-supplier-chip {
+  background: rgba(20, 184, 166, 0.15);
+  color: #5EEAD4;
+  border: 1px solid rgba(20, 184, 166, 0.3);
+  padding: 2px 7px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.link-external-icon {
+  color: #5EEAD4;
+  display: inline-flex;
+  font-size: 11px;
+  margin-left: 2px;
+}
+
+.article-order-chip {
+  background: rgba(56, 189, 248, 0.12);
+  color: #7DD3FC;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  padding: 2px 7px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.text-teal {
+  color: #5EEAD4;
+}
+
+.font-bold {
+  font-weight: 700;
+}
+
+.font-mono {
+  font-family: monospace;
+}
+
+.flex-inline {
+  display: inline-flex;
+}
+
+.items-center {
+  align-items: center;
+}
+
+.gap-1 {
+  gap: 4px;
 }
 
 .card-edit-action-box {

@@ -19,6 +19,16 @@ export function useAuth() {
     if (!user.value) return false
     return (user.value.role && user.value.role.point === 10) || user.value.role?.nom === 'media_buyer'
   })
+  const isCommunityManager = computed(() => {
+    if (!user.value) return false
+    const roleNom = user.value.role?.nom
+    return (
+      roleNom === 'community_manager' ||
+      roleNom === 'cm' ||
+      roleNom === 'gestionnaire_communaute' ||
+      (user.value.role && user.value.role.point === 20)
+    )
+  })
   const userPermissionPoints = computed(() => user.value?.role?.point || 0)
 
   async function login(email, password) {
@@ -71,6 +81,7 @@ export function useAuth() {
     isAuthenticated,
     isSuperAdmin,
     isMediaBuyer,
+    isCommunityManager,
     userPermissionPoints,
     login,
     register,

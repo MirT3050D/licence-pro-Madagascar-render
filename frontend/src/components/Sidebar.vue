@@ -100,6 +100,7 @@ import {
   Share2,
   Truck,
   UserCheck,
+  Receipt,
 } from '@lucide/vue'
 import { useAuth } from '../composables/useAuth'
 

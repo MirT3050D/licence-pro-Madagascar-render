@@ -104,14 +104,14 @@
           <div class="dash-date-inputs">
             <input
               v-model="filters.date_debut"
-              @change="loadDashboard"
+              @change="onCustomDateChange"
               type="date"
               class="form-input date-input-dash"
             />
             <span class="sep">-</span>
             <input
               v-model="filters.date_fin"
-              @change="loadDashboard"
+              @change="onCustomDateChange"
               type="date"
               class="form-input date-input-dash"
             />
@@ -248,6 +248,29 @@
       </div>
     </div>
 
+    <!-- Espace Spécial Gestionnaire de Communauté (Bannière héro) -->
+    <div v-if="isCommunityManager" class="card cm-banner-card animate-fade">
+      <div class="cm-banner-left">
+        <div class="cm-badge-icon">
+          <Award :size="28" />
+        </div>
+        <div>
+          <div class="cm-role-pill">Espace Gestionnaire de Communauté</div>
+          <h2 class="cm-banner-title">Tableau de Bord & Commissions</h2>
+          <p class="cm-banner-desc">
+            Commission directe de <strong>{{ data?.commission_cm?.config?.taux_commission || 20 }}%</strong> sur la marge brute réalisée sur vos canaux d'acquisition (Facebook, WhatsApp...).
+          </p>
+        </div>
+      </div>
+      <div class="cm-banner-right">
+        <div class="cm-hero-stat">
+          <span class="cm-hero-label">Ma Commission Réalisée</span>
+          <span class="cm-hero-val text-indigo">{{ formatCurrency(data?.commission_cm?.commission_due || 0) }}</span>
+          <span class="cm-hero-sub">{{ data?.commission_cm?.nb_ventes || 0 }} vente(s) éligible(s)</span>
+        </div>
+      </div>
+    </div>
+
     <!-- KPI Cards Row -->
     <div class="kpi-grid">
       <!-- Chiffre d'affaires -->
@@ -292,8 +315,34 @@
         </div>
       </div>
 
-      <!-- Commission Media Buyer -->
-      <div class="card kpi-card kpi-card-mb">
+      <!-- Commission Gestionnaire de Communauté (20% sur marge) -->
+      <div v-if="isSuperAdmin || isCommunityManager" class="card kpi-card kpi-card-cm">
+        <div class="kpi-header">
+          <span class="kpi-title">Commission Gestionnaire</span>
+          <div class="kpi-icon-box icon-cm">
+            <Award :size="22" />
+          </div>
+        </div>
+        <div class="kpi-value text-indigo">{{ formatCurrency(data?.commission_cm?.commission_due || 0) }}</div>
+        <div class="kpi-subtext flex justify-between items-center">
+          <span class="badge badge-indigo">
+            {{ data?.commission_cm?.config?.taux_commission || 20 }}% sur marge
+          </span>
+          <button
+            v-if="isSuperAdmin"
+            type="button"
+            @click="openCmConfigModal"
+            class="btn-config-shortcut"
+            title="Configurer les règles de commission de la Gestionnaire"
+          >
+            <Sliders :size="12" />
+            <span>Règles</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Commission Media Buyer (Historique avant oct 2026 si existante) -->
+      <div v-if="(isSuperAdmin || isMediaBuyer) && (data?.commission_media_buyer?.commission_due > 0)" class="card kpi-card kpi-card-mb">
         <div class="kpi-header">
           <span class="kpi-title">Commission Media Buyer</span>
           <div class="kpi-icon-box icon-purple">
@@ -302,18 +351,224 @@
         </div>
         <div class="kpi-value text-purple">{{ formatCurrency(data?.commission_media_buyer?.commission_due || 0) }}</div>
         <div class="kpi-subtext">
-          <span v-if="data?.commission_media_buyer?.statut?.seuil_atteint" class="badge badge-success">
-            ✓ Compteur actif (100% amorti)
-          </span>
-          <span v-else class="badge badge-warning">
-            ⏳ Coût pub : {{ data?.commission_media_buyer?.statut?.progression_recouvrement || 0 }}% amorti
+          <span class="badge badge-purple">Historique MB</span>
+        </div>
+      </div>
+
+      <!-- REVENU NET ADMIN (Marge - Commission CM) -->
+      <div v-if="isSuperAdmin" class="card kpi-card kpi-card-net-admin">
+        <div class="kpi-header">
+          <span class="kpi-title">Revenu Net Entreprise</span>
+          <div class="kpi-icon-box icon-luxury">
+            <Wallet :size="22" />
+          </div>
+        </div>
+        <div class="kpi-value text-luxury">{{ formatCurrency(data?.admin_finance?.revenu_net ?? data?.kpis?.revenu_net ?? 0) }}</div>
+        <div class="kpi-subtext">
+          <span class="badge badge-luxury" title="Formule : Marge Nette - Commission Gestionnaire">
+            💎 Marge - Commission CM
           </span>
         </div>
       </div>
     </div>
 
+    <!-- SECTION BILAN FINANCIER & REVENU NET ADMINISTRATEUR (ADMIN UNIQUEMENT) -->
+    <div class="card admin-finance-section animate-fade" v-if="isSuperAdmin">
+      <div class="af-header">
+        <div class="af-header-title-wrap">
+          <div class="af-icon-badge">
+            <Wallet :size="22" />
+          </div>
+          <div>
+            <div class="af-title-row">
+              <h3 class="af-title">Bilan Financier & Revenu Net Administrateur</h3>
+              <span class="badge badge-luxury">Formule : Marge Nette - Commission CM</span>
+            </div>
+            <p class="text-xs text-muted">
+              Décomposition du résultat financier net réel pour la période et les filtres sélectionnés.
+            </p>
+          </div>
+        </div>
+        <div class="af-header-actions">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm btn-sheet-sync"
+            :disabled="isSyncingSheet"
+            @click="syncGoogleSheet"
+            title="Envoyer le revenu net calculé (déduit de la commission) vers Google Sheet"
+          >
+            <FileSpreadsheet :size="15" />
+            <span>{{ isSyncingSheet ? 'Envoi...' : 'Sync Google Sheet' }}</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            @click="openCmConfigModal"
+            title="Paramétrer les règles de la commission Gestionnaire de Communauté"
+          >
+            <Sliders :size="15" />
+            <span>Règles Commission CM</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Waterfall Formula Grid -->
+      <div class="af-waterfall-grid">
+        <!-- 1. Marge Nette (Bénéfice brut) -->
+        <div class="af-card step-marge">
+          <div class="af-step-label">1. MARGE NETTE VENTES</div>
+          <div class="af-step-val text-emerald">+ {{ formatCurrency(data?.kpis?.marge_nette || 0) }}</div>
+          <div class="af-step-sub text-muted">Bénéfice brut (CA - Achats)</div>
+        </div>
+
+        <div class="af-operator" title="Moins commission Gestionnaire">
+          <Minus :size="18" class="text-indigo" />
+        </div>
+
+        <!-- 2. Commission Gestionnaire de Communauté -->
+        <div class="af-card step-cm">
+          <div class="af-step-label">2. COMMISSION GESTIONNAIRE</div>
+          <div class="af-step-val text-indigo">- {{ formatCurrency(data?.commission_cm?.commission_due || 0) }}</div>
+          <div class="af-step-sub text-muted">
+            {{ data?.commission_cm?.nb_ventes || 0 }} vente(s) • {{ data?.commission_cm?.config?.taux_commission || 20 }}% marge
+          </div>
+        </div>
+
+        <!-- 3. Commission Media Buyer si applicable -->
+        <template v-if="(data?.commission_media_buyer?.commission_due || 0) > 0">
+          <div class="af-operator" title="Moins commission media buyer">
+            <Minus :size="18" class="text-purple" />
+          </div>
+
+          <div class="af-card step-mb">
+            <div class="af-step-label">3. COMMISSION MEDIA BUYER</div>
+            <div class="af-step-val text-purple">- {{ formatCurrency(data?.commission_media_buyer?.commission_due || 0) }}</div>
+            <div class="af-step-sub text-muted">Historique Media Buyer</div>
+          </div>
+        </template>
+
+        <div class="af-operator" title="Égale le revenu net admin">
+          <Equal :size="18" class="text-cyan" />
+        </div>
+
+        <!-- 4. Revenu Net Admin -->
+        <div class="af-card step-net">
+          <div class="af-step-label">3. REVENU NET ADMINISTRATEUR</div>
+          <div class="af-step-val text-luxury">= {{ formatCurrency(data?.admin_finance?.revenu_net ?? data?.kpis?.revenu_net ?? 0) }}</div>
+          <div class="af-step-sub">
+            <span class="badge badge-success" v-if="(data?.admin_finance?.revenu_net ?? data?.kpis?.revenu_net ?? 0) >= 0">
+              Rentabilité : {{ data?.admin_finance?.taux_revenu_net || 0 }}% du CA
+            </span>
+            <span class="badge badge-warning" v-else>
+              Déficit net sur la période
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+      <!-- SECTION DÉTAIL DES VENTES & COMMISSIONS GESTIONNAIRE DE COMMUNAUTÉ -->
+    <div class="card cm-sales-section animate-fade" v-if="isCommunityManager || (isSuperAdmin && data?.commission_cm)">
+      <div class="cm-section-header">
+        <div class="cm-header-title-wrap">
+          <div class="cm-icon-badge">
+            <Award :size="22" />
+          </div>
+          <div>
+            <div class="cm-title-row">
+              <h3 class="cm-title">Détail des Ventes & Commissions Gestionnaire</h3>
+              <span class="badge badge-indigo">
+                <template v-if="(data?.commission_cm?.applied_rules?.length || 0) > 1">
+                  {{ data.commission_cm.applied_rules.length }} règles appliquées
+                </template>
+                <template v-else>
+                  {{ data?.commission_cm?.config?.taux_commission || 20 }}% sur la marge
+                </template>
+              </span>
+            </div>
+            <p class="text-xs text-muted">
+              <template v-if="data?.commission_cm?.config">
+                Règle actuelle : <strong>{{ data.commission_cm.config.nom || 'Gestionnaire' }}</strong> •
+                Canaux : {{ (data.commission_cm.config.provenances || []).map(p => p.label).join(', ') || 'Tous les canaux' }}
+                ({{ formatCmPeriod(data.commission_cm.config.date_debut, data.commission_cm.config.date_fin) }})
+              </template>
+              <template v-else>
+                Aucune règle CM configurée.
+              </template>
+            </p>
+          </div>
+        </div>
+        <div class="cm-header-actions" v-if="isSuperAdmin">
+          <button type="button" class="btn btn-secondary btn-sm" @click="openCmConfigModal">
+            <Sliders :size="15" />
+            <span>Règles & Historique CM</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Récapitulatif par règle CM si plusieurs règles s'appliquent sur la période -->
+      <div v-if="(data?.commission_cm?.applied_rules?.length || 0) > 1" class="cm-applied-rules-strip">
+        <div v-for="ar in data.commission_cm.applied_rules" :key="ar.id" class="cm-applied-rule-chip">
+          <div class="cm-ar-top">
+            <span class="cm-ar-name">{{ ar.nom }}</span>
+            <span class="badge badge-indigo">{{ ar.taux_commission }}%</span>
+          </div>
+          <div class="cm-ar-period text-xs text-muted">
+            {{ formatCmPeriod(ar.date_debut, ar.date_fin) }}
+          </div>
+          <div class="cm-ar-stats">
+            <span class="text-xs text-muted">{{ ar.nb_ventes }} vente(s)</span>
+            <span class="font-mono font-bold text-indigo">{{ formatCurrency(ar.commission_due) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="data?.commission_cm?.details?.length" class="table-responsive">
+        <table class="table cm-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Client</th>
+              <th>Canal</th>
+              <th>Produit</th>
+              <th v-if="(data?.commission_cm?.rules?.length || 0) > 1">Règle CM</th>
+              <th class="text-center">Qté</th>
+              <th class="text-right">Prix Vente</th>
+              <th class="text-right">Marge Brute</th>
+              <th class="text-right font-bold text-indigo">Commission</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="l in data.commission_cm.details" :key="l.id">
+              <td class="text-xs text-muted">{{ l.date }}</td>
+              <td class="font-medium">{{ l.client }}</td>
+              <td>
+                <span class="badge badge-provenance" :style="getProvenanceStyle(l.provenance)">
+                  {{ l.provenance }}
+                </span>
+              </td>
+              <td>{{ l.produit }}</td>
+              <td v-if="(data?.commission_cm?.rules?.length || 0) > 1" class="text-xs">
+                <span class="badge badge-indigo">{{ l.rule_nom || 'CM' }} ({{ l.taux }}%)</span>
+              </td>
+              <td class="text-center font-mono">{{ l.quantite }}</td>
+              <td class="text-right font-mono">{{ formatCurrency(l.prix_unitaire * l.quantite) }}</td>
+              <td class="text-right font-mono text-emerald">+ {{ formatCurrency(l.marge) }}</td>
+              <td class="text-right font-mono font-bold text-indigo">
+                + {{ formatCurrency(l.commission) }}
+                <span v-if="(data?.commission_cm?.rules?.length || 0) <= 1" class="text-xs text-muted">({{ l.taux ?? data?.commission_cm?.taux ?? 20 }}%)</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-else class="empty-state-p3 text-center text-muted text-sm py-4">
+        Aucune vente éligible enregistrée sur cette période pour la commission gestionnaire.
+      </div>
+    </div>
+
     <!-- SECTION DÉTAILLÉE COMMISSION MEDIA BUYER -->
-    <div class="card media-buyer-section" v-if="data?.commission_media_buyer">
+    <div class="card media-buyer-section" v-if="(isSuperAdmin || isMediaBuyer) && data?.commission_media_buyer">
       <div class="mb-section-header">
         <div class="mb-header-title-wrap">
           <div class="mb-icon-badge">
@@ -777,11 +1032,226 @@
         </form>
       </div>
     </div>
+
+    <!-- MODAL DE CONFIGURATION & HISTORIQUE COMMISSION GESTIONNAIRE DE COMMUNAUTÉ (ADMIN UNIQUEMENT) -->
+    <div v-if="showCmConfigModal && isSuperAdmin" class="modal-backdrop" @click.self="showCmConfigModal = false">
+      <div class="modal-card modal-card-cm">
+        <div class="modal-header">
+          <div class="flex items-center gap-2">
+            <Award :size="18" class="text-indigo" />
+            <h3 class="font-bold text-base">Règles & Historique Commission CM</h3>
+          </div>
+          <button @click="showCmConfigModal = false" class="btn-close" type="button">
+            <X :size="18" />
+          </button>
+        </div>
+
+        <div class="modal-body cm-modal-body">
+          <!-- Liste / Historique des règles -->
+          <div class="cm-rules-history-section">
+            <div class="cm-rules-history-header">
+              <div class="flex items-center gap-2">
+                <History :size="15" class="text-indigo" />
+                <span class="font-semibold text-sm">Historique des règles ({{ cmRulesList.length }})</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-xs" @click="startNewCmRule">
+                <Plus :size="14" />
+                <span>Nouvelle règle CM</span>
+              </button>
+            </div>
+
+            <div v-if="loadingCmRules" class="text-xs text-muted py-3 text-center">
+              Chargement des règles...
+            </div>
+            <div v-else-if="cmRulesList.length === 0" class="text-xs text-muted py-3 text-center">
+              Aucune règle CM enregistrée. Créez-en une ci-dessous.
+            </div>
+            <div v-else class="cm-rules-list">
+              <div
+                v-for="rule in cmRulesList"
+                :key="rule.id"
+                class="cm-rule-item"
+                :class="{ 'is-selected': editingCmRuleId === rule.id, 'is-inactive': !rule.is_active }"
+              >
+                <div class="cm-rule-item-main" @click="editCmRule(rule)">
+                  <div class="cm-rule-item-top">
+                    <span class="cm-rule-name">{{ rule.nom || `Règle CM #${rule.id}` }}</span>
+                    <span class="badge" :class="getCmRuleStatus(rule).badgeClass">
+                      {{ getCmRuleStatus(rule).label }}
+                    </span>
+                    <span class="badge badge-indigo">{{ rule.taux_commission }}%</span>
+                  </div>
+                  <div class="cm-rule-item-meta text-xs text-muted">
+                    <span>{{ formatCmPeriod(rule.date_debut, rule.date_fin) }}</span>
+                    <span>•</span>
+                    <span>{{ getRuleProvenancesLabel(rule) }}</span>
+                  </div>
+                </div>
+                <div class="cm-rule-item-actions">
+                  <button
+                    type="button"
+                    class="btn-icon-sm"
+                    title="Modifier cette règle"
+                    @click="editCmRule(rule)"
+                  >
+                    <Pencil :size="14" />
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-icon-sm btn-icon-danger"
+                    title="Supprimer cette règle"
+                    :disabled="deletingCmRuleId === rule.id"
+                    @click="deleteCmRule(rule)"
+                  >
+                    <Trash2 :size="14" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <hr class="cm-modal-divider" />
+
+          <!-- Formulaire Création / Édition -->
+          <form @submit.prevent="saveCmConfig" class="cm-rule-form">
+            <div class="cm-form-mode-banner">
+              <span class="font-semibold text-sm">
+                {{ editingCmRuleId ? `Modifier : ${cmConfigForm.nom || 'Règle #' + editingCmRuleId}` : 'Ajouter une nouvelle règle CM' }}
+              </span>
+              <span class="text-xs text-muted">
+                {{ editingCmRuleId ? 'Pour clôturer cet ancien CM, renseignez une date de fin.' : 'Les anciennes règles restent conservées dans l\'historique.' }}
+              </span>
+            </div>
+
+            <div class="form-row-2 mb-3">
+              <div class="form-group">
+                <label class="form-label">Nom / Libellé du CM</label>
+                <input
+                  v-model="cmConfigForm.nom"
+                  type="text"
+                  class="form-input"
+                  placeholder="Ex: CM 1 - Sarah"
+                />
+                <span class="text-xs text-muted">Permet d'identifier facilement chaque CM dans l'historique</span>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Taux de commission sur marge (%)</label>
+                <input
+                  v-model.number="cmConfigForm.taux_commission"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="100"
+                  class="form-input"
+                  placeholder="20"
+                  required
+                />
+                <span class="text-xs text-muted">Par défaut : 20% du bénéfice brut</span>
+              </div>
+            </div>
+
+            <div class="form-row-2 mb-3">
+              <div class="form-group">
+                <label class="form-label">Date de début (à partir du)</label>
+                <input
+                  v-model="cmConfigForm.date_debut"
+                  type="date"
+                  class="form-input"
+                  required
+                />
+                <span class="text-xs text-muted">Ventes prises en compte dès cette date incluse</span>
+              </div>
+
+              <div class="form-group">
+                <div class="flex items-center justify-between">
+                  <label class="form-label">Date de fin (jusqu'au)</label>
+                  <button
+                    v-if="cmConfigForm.date_fin"
+                    type="button"
+                    class="btn-link-xs"
+                    @click="cmConfigForm.date_fin = ''"
+                  >
+                    Retirer la fin
+                  </button>
+                </div>
+                <input
+                  v-model="cmConfigForm.date_fin"
+                  type="date"
+                  :min="cmConfigForm.date_debut || undefined"
+                  class="form-input"
+                />
+                <span class="text-xs text-muted">Optionnel — laisser vide si la règle est toujours en cours</span>
+              </div>
+            </div>
+
+            <div class="form-group mb-3">
+              <label class="form-label">Canaux d'acquisition / Provenances éligibles</label>
+              <div class="provenances-checkbox-grid">
+                <label
+                  v-for="prov in provenancesList"
+                  :key="prov.id"
+                  class="prov-checkbox-label"
+                >
+                  <input
+                    type="checkbox"
+                    :value="prov.id"
+                    v-model="cmConfigForm.provenances"
+                  />
+                  <span>{{ prov.label }}</span>
+                </label>
+              </div>
+              <span class="text-xs text-muted">
+                Cochez les canaux générant des commissions (ex: Facebook, WhatsApp). Aucun coché = tous les canaux.
+              </span>
+            </div>
+
+            <div class="form-row-2 mb-3">
+              <div class="form-group">
+                <label class="form-label">Notes / Instructions</label>
+                <input
+                  v-model="cmConfigForm.notes"
+                  type="text"
+                  class="form-input"
+                  placeholder="Ex: Commission 20% sur la marge Facebook/WhatsApp"
+                />
+              </div>
+
+              <div class="form-group cm-active-toggle-group">
+                <label class="form-label">Statut</label>
+                <label class="cm-active-checkbox">
+                  <input type="checkbox" v-model="cmConfigForm.is_active" />
+                  <span>Règle active (prise en compte dans les calculs)</span>
+                </label>
+              </div>
+            </div>
+
+            <div v-if="cmConfigError" class="alert alert-danger mb-3">
+              {{ cmConfigError }}
+            </div>
+
+            <div v-if="cmConfigSuccess" class="alert alert-success mb-3">
+              {{ cmConfigSuccess }}
+            </div>
+
+            <div class="modal-footer">
+              <button @click="showCmConfigModal = false" type="button" class="btn btn-secondary">
+                Fermer
+              </button>
+              <button type="submit" class="btn btn-primary" :disabled="savingCmConfig">
+                <span v-if="savingCmConfig">Enregistrement...</span>
+                <span v-else>{{ editingCmRuleId ? 'Enregistrer les modifications' : 'Ajouter cette règle' }}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   DollarSign,
   TrendingUp,
@@ -804,7 +1274,16 @@ import {
   ArrowUpDown,
   ChevronUp,
   ChevronDown,
-  Search
+  Search,
+  Receipt,
+  Wallet,
+  Minus,
+  Equal,
+  FileSpreadsheet,
+  Plus,
+  Pencil,
+  Trash2,
+  History,
 } from '@lucide/vue'
 import {
   Chart as ChartJS,
@@ -825,7 +1304,7 @@ import MultiSelectDropdown from '../components/MultiSelectDropdown.vue'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import { getProvenanceStyle } from '../utils/provenanceHelper'
 
-const { user, isSuperAdmin } = useAuth()
+const { user, isSuperAdmin, isMediaBuyer, isCommunityManager } = useAuth()
 
 // Register Chart.js elements
 ChartJS.register(
@@ -952,7 +1431,11 @@ const sortedFilteredProducts = computed(() => {
 })
 
 const data = ref({
-  kpis: { chiffre_affaires: 0, marge_nette: 0, nombre_ventes: 0 },
+  kpis: { chiffre_affaires: 0, marge_nette: 0, nombre_ventes: 0, commission_cm: 0, commission_media_buyer: 0, revenu_net: 0 },
+  admin_finance: null,
+  commission_cm: null,
+  commission_media_buyer: null,
+  revenu_net: 0,
   evolution_ventes: [],
   repartition_paiements: [],
   top_produits: [],
@@ -1148,26 +1631,38 @@ const doughnutChartOptions = {
   }
 }
 
+const pad = (n) => String(n).padStart(2, '0')
+const formatLocalDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
 function setPeriodPreset(preset) {
   filters.value.periode = preset
   const now = new Date()
 
   if (preset === 'today') {
-    const ymd = now.toISOString().split('T')[0]
+    const ymd = formatLocalDate(now)
     filters.value.date_debut = ymd
     filters.value.date_fin = ymd
   } else if (preset === '7d') {
-    const past = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-    filters.value.date_debut = past.toISOString().split('T')[0]
-    filters.value.date_fin = now.toISOString().split('T')[0]
+    const past = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7)
+    filters.value.date_debut = formatLocalDate(past)
+    filters.value.date_fin = formatLocalDate(now)
   } else if (preset === 'month') {
     const firstDay = new Date(now.getFullYear(), now.getMonth(), 1)
-    filters.value.date_debut = firstDay.toISOString().split('T')[0]
-    filters.value.date_fin = now.toISOString().split('T')[0]
+    filters.value.date_debut = formatLocalDate(firstDay)
+    filters.value.date_fin = formatLocalDate(now)
   } else {
     // all
     filters.value.date_debut = ''
     filters.value.date_fin = ''
+  }
+  loadDashboard()
+}
+
+function onCustomDateChange() {
+  if (filters.value.date_debut && filters.value.date_fin && filters.value.date_debut > filters.value.date_fin) {
+    const temp = filters.value.date_debut
+    filters.value.date_debut = filters.value.date_fin
+    filters.value.date_fin = temp
   }
   loadDashboard()
 }
@@ -1243,6 +1738,225 @@ function formatCurrency(val) {
   return new Intl.NumberFormat('fr-MG').format(Math.round(num)) + ' Ar'
 }
 
+function formatDate(dateStr) {
+  if (!dateStr) return '-'
+  try {
+    const d = new Date(dateStr)
+    return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  } catch {
+    return dateStr
+  }
+}
+
+// Community Manager Commission Modal & Settings (Multi-règles & Historique)
+const showCmConfigModal = ref(false)
+const savingCmConfig = ref(false)
+const loadingCmRules = ref(false)
+const deletingCmRuleId = ref(null)
+const cmConfigError = ref('')
+const cmConfigSuccess = ref('')
+const cmRulesList = ref([])
+const editingCmRuleId = ref(null)
+const cmConfigForm = ref({
+  nom: '',
+  taux_commission: 20,
+  date_debut: new Date().toISOString().split('T')[0],
+  date_fin: '',
+  provenances: [],
+  is_active: true,
+  notes: ''
+})
+
+function formatCmPeriod(dateDebut, dateFin) {
+  if (!dateDebut) return 'Date non définie'
+  if (dateFin) {
+    return `Du ${formatDate(dateDebut)} au ${formatDate(dateFin)}`
+  }
+  return `Depuis le ${formatDate(dateDebut)} (en cours)`
+}
+
+function getCmRuleStatus(rule) {
+  if (!rule.is_active) {
+    return { label: 'Désactivée', badgeClass: 'badge-muted' }
+  }
+  const today = new Date().toISOString().split('T')[0]
+  if (rule.date_fin && rule.date_fin < today) {
+    return { label: 'Clôturée', badgeClass: 'badge-warning' }
+  }
+  if (rule.date_debut && rule.date_debut > today) {
+    return { label: 'Planifiée', badgeClass: 'badge-primary' }
+  }
+  return { label: 'En cours', badgeClass: 'badge-success' }
+}
+
+function getRuleProvenancesLabel(rule) {
+  const list = rule.provenances_details || rule.provenances || []
+  if (!list.length) return 'Tous les canaux'
+  if (typeof list[0] === 'object' && list[0] !== null) {
+    return list.map(p => p.label).join(', ')
+  }
+  const map = new Map(provenancesList.value.map(p => [p.id, p.label]))
+  return list.map(id => map.get(id) || `#${id}`).join(', ')
+}
+
+function extractRuleProvenanceIds(rule) {
+  const list = rule.provenances || []
+  return list.map(p => (typeof p === 'object' && p !== null ? p.id : p))
+}
+
+function editCmRule(rule) {
+  editingCmRuleId.value = rule.id
+  cmConfigForm.value = {
+    nom: rule.nom || '',
+    taux_commission: Number(rule.taux_commission ?? 20),
+    date_debut: rule.date_debut ? String(rule.date_debut).split('T')[0] : new Date().toISOString().split('T')[0],
+    date_fin: rule.date_fin ? String(rule.date_fin).split('T')[0] : '',
+    provenances: extractRuleProvenanceIds(rule),
+    is_active: rule.is_active ?? true,
+    notes: rule.notes || ''
+  }
+  cmConfigError.value = ''
+  cmConfigSuccess.value = ''
+}
+
+function startNewCmRule() {
+  editingCmRuleId.value = null
+  // Proposer intelligemment le lendemain de la dernière date_fin si disponible
+  let suggestedStart = new Date().toISOString().split('T')[0]
+  const latestWithEnd = cmRulesList.value.find(r => r.is_active && r.date_fin)
+  if (latestWithEnd?.date_fin) {
+    const d = new Date(`${latestWithEnd.date_fin}T00:00:00`)
+    if (!isNaN(d.getTime())) {
+      d.setDate(d.getDate() + 1)
+      suggestedStart = d.toISOString().split('T')[0]
+    }
+  }
+  const nextIndex = cmRulesList.value.length + 1
+  cmConfigForm.value = {
+    nom: `CM ${nextIndex}`,
+    taux_commission: 20,
+    date_debut: suggestedStart,
+    date_fin: '',
+    provenances: provenancesList.value
+      .filter(p => /facebook|whatsapp|reseaux|instagram|tiktok/i.test(p.label))
+      .map(p => p.id),
+    is_active: true,
+    notes: ''
+  }
+  cmConfigError.value = ''
+  cmConfigSuccess.value = ''
+}
+
+async function fetchCmRules() {
+  loadingCmRules.value = true
+  try {
+    const res = await apiClient.get('/ventes/commission-cm/rules/')
+    cmRulesList.value = Array.isArray(res.data) ? res.data : []
+  } catch (err) {
+    console.error('Erreur chargement règles CM:', err)
+    cmRulesList.value = data.value?.commission_cm?.rules || []
+  } finally {
+    loadingCmRules.value = false
+  }
+}
+
+async function openCmConfigModal() {
+  if (!isSuperAdmin.value) return
+  cmConfigError.value = ''
+  cmConfigSuccess.value = ''
+  showCmConfigModal.value = true
+  await fetchCmRules()
+  if (cmRulesList.value.length > 0) {
+    const primaryId = data.value?.commission_cm?.config?.id
+    const target = cmRulesList.value.find(r => r.id === primaryId) || cmRulesList.value[0]
+    editCmRule(target)
+  } else {
+    startNewCmRule()
+  }
+}
+
+function formatApiError(err) {
+  const d = err?.response?.data
+  if (!d) return err?.message || 'Erreur lors de la sauvegarde.'
+  if (typeof d === 'string') return d
+  if (d.error) return d.error
+  if (d.detail) return d.detail
+  const msgs = []
+  for (const [, val] of Object.entries(d)) {
+    if (Array.isArray(val)) msgs.push(...val)
+    else if (typeof val === 'string') msgs.push(val)
+  }
+  return msgs.join(' ') || 'Erreur lors de la sauvegarde.'
+}
+
+async function saveCmConfig() {
+  if (!isSuperAdmin.value) return
+  savingCmConfig.value = true
+  cmConfigError.value = ''
+  cmConfigSuccess.value = ''
+  try {
+    const payload = {
+      nom: cmConfigForm.value.nom?.trim() || '',
+      taux_commission: cmConfigForm.value.taux_commission,
+      date_debut: cmConfigForm.value.date_debut,
+      date_fin: cmConfigForm.value.date_fin || null,
+      provenances: cmConfigForm.value.provenances || [],
+      is_active: Boolean(cmConfigForm.value.is_active),
+      notes: cmConfigForm.value.notes || ''
+    }
+
+    let savedRule
+    if (editingCmRuleId.value) {
+      const res = await apiClient.put(`/ventes/commission-cm/rules/${editingCmRuleId.value}/`, payload)
+      savedRule = res.data
+      cmConfigSuccess.value = 'Règle CM mise à jour avec succès.'
+    } else {
+      const res = await apiClient.post('/ventes/commission-cm/rules/', payload)
+      savedRule = res.data
+      editingCmRuleId.value = savedRule.id
+      cmConfigSuccess.value = 'Nouvelle règle CM ajoutée et conservée dans l\'historique.'
+    }
+
+    await fetchCmRules()
+    if (savedRule?.id) {
+      const refreshed = cmRulesList.value.find(r => r.id === savedRule.id)
+      if (refreshed) {
+        editingCmRuleId.value = refreshed.id
+      }
+    }
+    await loadDashboard()
+  } catch (err) {
+    console.error('Erreur sauvegarde config commission CM:', err)
+    cmConfigError.value = formatApiError(err)
+  } finally {
+    savingCmConfig.value = false
+  }
+}
+
+async function deleteCmRule(rule) {
+  if (!isSuperAdmin.value) return
+  const label = rule.nom || `Règle CM #${rule.id}`
+  if (!window.confirm(`Supprimer définitivement la règle « ${label} » ?`)) return
+  deletingCmRuleId.value = rule.id
+  cmConfigError.value = ''
+  cmConfigSuccess.value = ''
+  try {
+    await apiClient.delete(`/ventes/commission-cm/rules/${rule.id}/`)
+    await fetchCmRules()
+    if (editingCmRuleId.value === rule.id) {
+      if (cmRulesList.value.length > 0) editCmRule(cmRulesList.value[0])
+      else startNewCmRule()
+    }
+    cmConfigSuccess.value = `Règle « ${label} » supprimée.`
+    await loadDashboard()
+  } catch (err) {
+    console.error('Erreur suppression règle CM:', err)
+    cmConfigError.value = formatApiError(err)
+  } finally {
+    deletingCmRuleId.value = null
+  }
+}
+
 // Media Buyer Commission Modal & Settings
 const showConfigModal = ref(false)
 const savingConfig = ref(false)
@@ -1300,9 +2014,50 @@ async function saveCommissionConfig() {
   }
 }
 
+// Synchronisation Google Sheet
+const isSyncingSheet = ref(false)
+async function syncGoogleSheet() {
+  if (!isSuperAdmin.value) return
+  isSyncingSheet.value = true
+  try {
+    const res = await apiClient.post('/ventes/google-sheet-sync/')
+    if (res.data?.status === 'success') {
+      if (Array.isArray(res.data?.financials)) {
+        const lastMonth = res.data.financials[res.data.financials.length - 1]
+        const net = Number(lastMonth?.revenu_net || 0).toLocaleString('fr-FR')
+        const count = res.data.synced_count || res.data.financials.length
+        alert(`✓ Synchronisé avec Google Sheet avec succès !\n${count} mois synchronisés.\nMois courant (${lastMonth?.month}/${lastMonth?.year}) : ${net} Ar.`)
+      } else {
+        const net = Number(res.data?.financials?.revenu_net || 0).toLocaleString('fr-FR')
+        const month = res.data?.sheet_response?.sheet || `${res.data?.financials?.month}/${res.data?.financials?.year}` || 'le mois'
+        alert(`✓ Synchronisé avec Google Sheet avec succès !\nMontant : ${net} Ar envoyé pour ${month}.`)
+      }
+    } else if (res.data?.status === 'skipped') {
+      alert(`⚠️ ${res.data?.message}\n\nVeuillez renseigner votre URL de webhook Google Sheet dans le fichier backend/.env (GOOGLE_SHEET_WEBHOOK_URL).`)
+    } else {
+      alert(`Erreur : ${res.data?.message || 'Échec de synchronisation Google Sheet'}`)
+    }
+  } catch (err) {
+    const msg = err.response?.data?.message || err.message || 'Erreur lors de la synchronisation Google Sheet.'
+    alert(`Erreur : ${msg}`)
+  } finally {
+    isSyncingSheet.value = false
+  }
+}
+
+
+function onSyncEvent() {
+  loadDashboard()
+}
+
 onMounted(async () => {
+  window.addEventListener('database-synced', onSyncEvent)
   await fetchDependencies()
   await loadDashboard()
+})
+
+onUnmounted(() => {
+  window.removeEventListener('database-synced', onSyncEvent)
 })
 </script>
 
@@ -2263,5 +3018,659 @@ th:hover .th-sort-wrap .sort-icon {
 .btn-sort-pill.active {
   background: rgba(0, 210, 255, 0.15);
   color: var(--primary, #00d2ff);
+}
+
+/* ========================================================
+   ADMIN FINANCE & EXPENSES DASHBOARD STYLES
+   ======================================================== */
+.kpi-card-expense {
+  border-color: rgba(244, 63, 94, 0.35);
+  box-shadow: 0 8px 24px rgba(244, 63, 94, 0.08);
+}
+
+.kpi-card-net-admin {
+  background: linear-gradient(145deg, rgba(16, 185, 129, 0.08) 0%, rgba(6, 13, 25, 0.9) 100%);
+  border: 1.5px solid rgba(16, 185, 129, 0.4);
+  box-shadow: 0 10px 30px rgba(16, 185, 129, 0.15);
+  position: relative;
+  overflow: hidden;
+}
+
+.kpi-card-net-admin::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #10b981, #00d2ff, #8b5cf6);
+}
+
+.icon-rose {
+  background: rgba(244, 63, 94, 0.14);
+  color: #f43f5e;
+}
+
+.icon-luxury {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(0, 210, 255, 0.2) 100%);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.text-luxury {
+  background: linear-gradient(135deg, #34d399 0%, #00d2ff 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 800;
+}
+
+.badge-luxury {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(0, 210, 255, 0.18) 100%);
+  color: #38bdf8;
+  border: 1px solid rgba(0, 210, 255, 0.35);
+  font-weight: 700;
+}
+
+.hover-badge {
+  text-decoration: none;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.hover-badge:hover {
+  background: rgba(244, 63, 94, 0.28);
+  transform: translateY(-1px);
+}
+
+/* Admin Finance Section */
+.admin-finance-section {
+  border: 1.5px solid rgba(0, 210, 255, 0.25);
+  background: linear-gradient(145deg, rgba(14, 27, 48, 0.85) 0%, rgba(8, 17, 31, 0.95) 100%);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
+  margin-top: 1.5rem;
+  padding: 1.5rem 1.75rem;
+}
+
+.af-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.af-header-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.af-icon-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(0, 210, 255, 0.2) 100%);
+  border: 1.5px solid rgba(0, 210, 255, 0.4);
+  color: #00d2ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.af-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.af-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin: 0;
+}
+
+/* Waterfall Formula Grid */
+.af-waterfall-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.af-card {
+  flex: 1;
+  min-width: 190px;
+  background: rgba(10, 20, 36, 0.65);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 1.1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.af-card:hover {
+  transform: translateY(-2px);
+}
+
+.af-card.step-marge {
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.af-card.step-expense {
+  border-color: rgba(244, 63, 94, 0.3);
+}
+
+.af-card.step-mb {
+  border-color: rgba(168, 85, 247, 0.3);
+}
+
+.af-card.step-net {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(0, 210, 255, 0.08) 100%);
+  border: 1.5px solid rgba(16, 185, 129, 0.45);
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.15);
+}
+
+.af-step-label {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.af-step-val {
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  line-height: 1.2;
+}
+
+.af-step-sub {
+  font-size: 0.725rem;
+  line-height: 1.3;
+}
+
+.af-operator {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Category Breakdown in Admin Finance */
+.af-cat-breakdown {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.af-cat-header {
+  font-size: 0.725rem;
+}
+
+.af-cat-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.af-cat-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 0.35rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(244, 63, 94, 0.2);
+  font-size: 0.775rem;
+}
+
+.af-cat-name {
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.af-cat-amount {
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .af-waterfall-grid {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .af-operator {
+    align-self: center;
+    margin: -0.25rem 0;
+  }
+}
+
+/* COMMUNITY MANAGER DASHBOARD & SALES SECTION STYLES */
+.cm-banner-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.5rem 1.75rem;
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.25) 0%, rgba(129, 140, 248, 0.1) 100%);
+  border: 1.5px solid rgba(129, 140, 248, 0.35);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 10px 30px rgba(79, 70, 229, 0.15);
+  margin-bottom: 1.5rem;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.cm-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.cm-badge-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #6366f1, #818cf8);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(99, 102, 241, 0.35);
+  flex-shrink: 0;
+}
+
+.cm-role-pill {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #c7d2fe;
+  background: rgba(99, 102, 241, 0.25);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  padding: 0.2rem 0.65rem;
+  border-radius: 9999px;
+  margin-bottom: 0.35rem;
+}
+
+.cm-banner-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #fff;
+  margin: 0 0 0.25rem 0;
+}
+
+.cm-banner-desc {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin: 0;
+  max-width: 600px;
+}
+
+.cm-hero-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  background: rgba(15, 23, 42, 0.6);
+  padding: 1rem 1.5rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(129, 140, 248, 0.25);
+}
+
+.cm-hero-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #a5b4fc;
+}
+
+.cm-hero-val {
+  font-size: 1.75rem;
+  font-weight: 800;
+  font-family: var(--font-mono);
+}
+
+.cm-hero-sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.icon-cm {
+  background: rgba(99, 102, 241, 0.16);
+  color: #818cf8;
+}
+
+.text-indigo {
+  color: #818cf8;
+}
+
+.badge-indigo {
+  background: rgba(99, 102, 241, 0.18);
+  color: #c7d2fe;
+  border: 1px solid rgba(129, 140, 248, 0.35);
+}
+
+.badge-purple {
+  background: rgba(168, 85, 247, 0.18);
+  color: #e9d5ff;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+}
+
+.btn-config-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-config-shortcut:hover {
+  background: rgba(99, 102, 241, 0.25);
+  border-color: rgba(129, 140, 248, 0.4);
+  color: #fff;
+}
+
+.af-card.step-cm {
+  border-color: rgba(99, 102, 241, 0.35);
+}
+
+.cm-sales-section {
+  margin-top: 1.5rem;
+  padding: 1.5rem 1.75rem;
+  border: 1px solid rgba(129, 140, 248, 0.25);
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 27, 75, 0.35) 100%);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.cm-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cm-header-title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.cm-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.cm-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #f8fafc;
+  margin: 0;
+}
+
+.cm-table th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.cm-table td {
+  padding: 0.75rem 1rem;
+  vertical-align: middle;
+}
+
+.cm-applied-rules-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem;
+}
+
+.cm-applied-rule-chip {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(129, 140, 248, 0.25);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cm-ar-top,
+.cm-ar-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cm-ar-name {
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #f8fafc;
+}
+
+.modal-card-cm {
+  max-width: 740px;
+  width: 95%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.cm-modal-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cm-rules-history-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.cm-rules-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.btn-xs {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.cm-rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 210px;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.cm-rule-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: all var(--transition-fast);
+}
+
+.cm-rule-item:hover {
+  border-color: rgba(129, 140, 248, 0.4);
+  background: rgba(99, 102, 241, 0.08);
+}
+
+.cm-rule-item.is-selected {
+  border-color: #818cf8;
+  background: rgba(99, 102, 241, 0.16);
+}
+
+.cm-rule-item.is-inactive {
+  opacity: 0.65;
+}
+
+.cm-rule-item-main {
+  flex: 1;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.cm-rule-item-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.cm-rule-name {
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #f8fafc;
+}
+
+.cm-rule-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.cm-rule-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.btn-icon-sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-icon-sm:hover {
+  background: rgba(99, 102, 241, 0.25);
+  border-color: rgba(129, 140, 248, 0.45);
+  color: #fff;
+}
+
+.btn-icon-sm.btn-icon-danger:hover {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+
+.cm-modal-divider {
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin: 0.25rem 0;
+}
+
+.cm-form-mode-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: rgba(99, 102, 241, 0.1);
+  border: 1px solid rgba(129, 140, 248, 0.25);
+}
+
+.btn-link-xs {
+  background: none;
+  border: none;
+  color: #818cf8;
+  font-size: 0.72rem;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.btn-link-xs:hover {
+  color: #a5b4fc;
+}
+
+.cm-active-toggle-group {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.cm-active-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: #e2e8f0;
+  cursor: pointer;
+  padding-top: 0.35rem;
+}
+
+.badge-muted {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+.alert-success {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #6ee7b7;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-md);
+  font-size: 0.82rem;
 }
 </style>

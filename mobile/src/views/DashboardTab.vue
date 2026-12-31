@@ -31,9 +31,9 @@
             <span>{{ user?.role?.label || 'Vendeur Agréé' }}</span>
           </div>
         </div>
-        <div class="welcome-points">
-          <span class="points-val">{{ user?.solde_points || user?.role?.point || 0 }}</span>
-          <span class="points-lbl">Pts Commission</span>
+        <div class="welcome-points" :class="{ 'cm-points-box': isCommunityManager }">
+          <span class="points-val">{{ isCommunityManager ? formatPrice(kpiData.commission_cm?.commission_due || 0) : (user?.solde_points || user?.role?.point || 0) }}</span>
+          <span class="points-lbl">{{ isCommunityManager ? 'Com. Due' : 'Pts Commission' }}</span>
         </div>
       </div>
 
@@ -341,16 +341,84 @@
           <span class="kpi-footer">Clés d'activation</span>
         </div>
 
-        <!-- Commission Media Buyer KPI -->
-        <div class="kpi-card kpi-card-mb-mobile">
+        <!-- Commission Gestionnaire de Communauté KPI -->
+        <div class="kpi-card kpi-card-cm-mobile">
+          <div class="kpi-header">
+            <span class="kpi-label">Com. Gestionnaire</span>
+            <ion-icon :icon="awardOutline" class="kpi-icon indigo" />
+          </div>
+          <div class="kpi-value indigo">{{ formatPrice(kpiData.commission_cm?.commission_due || 0) }}</div>
+          <span class="kpi-footer">
+            {{ kpiData.commission_cm?.config?.taux_commission || 20 }}% marge • {{ kpiData.commission_cm?.nb_ventes || 0 }} vente(s)
+          </span>
+        </div>
+
+        <!-- Commission Media Buyer KPI (Historique si > 0) -->
+        <div v-if="(kpiData.commission_media_buyer?.commission_due || 0) > 0" class="kpi-card kpi-card-mb-mobile">
           <div class="kpi-header">
             <span class="kpi-label">Com. Media Buyer</span>
             <ion-icon :icon="megaphoneOutline" class="kpi-icon orange" />
           </div>
           <div class="kpi-value orange">{{ formatPrice(kpiData.commission_media_buyer?.commission_due || 0) }}</div>
           <span class="kpi-footer">
-            {{ kpiData.commission_media_buyer?.statut?.seuil_atteint ? '✓ Débloqué (100% amorti)' : `⏳ Amorti : ${kpiData.commission_media_buyer?.statut?.progression_recouvrement || 0}%` }}
+            Historique Media Buyer
           </span>
+        </div>
+
+        <!-- Revenu Net Admin KPI (Marge - Commission CM) -->
+        <div class="kpi-card kpi-card-admin-net" v-if="isSuperAdmin">
+          <div class="kpi-header">
+            <span class="kpi-label">Revenu Net Entreprise</span>
+            <ion-icon :icon="walletOutline" class="kpi-icon emerald" />
+          </div>
+          <div class="kpi-value luxury">{{ formatPrice(kpiData.revenu_net || 0) }}</div>
+          <span class="kpi-footer">Marge - Commission CM</span>
+        </div>
+      </div>
+
+      <!-- Section Commission Gestionnaire de Communauté Mobile -->
+      <div class="section-card cm-mobile-card" v-if="isCommunityManager || (isSuperAdmin && kpiData.commission_cm)">
+        <div class="section-header">
+          <div class="mb-header-left">
+            <ion-icon :icon="awardOutline" class="text-indigo" />
+            <h3 class="section-heading">Commission Gestionnaire ({{ kpiData.commission_cm?.config?.taux_commission || 20 }}%)</h3>
+          </div>
+          <button v-if="isSuperAdmin" @click="openCmConfigModal" class="btn-config-icon" title="Paramétrer les règles CM">
+            <ion-icon :icon="settingsOutline" />
+          </button>
+        </div>
+
+        <div class="cm-summary-mobile">
+          <div class="cm-sum-item">
+            <span class="cm-sum-lbl">Commission Due</span>
+            <span class="cm-sum-val text-indigo">{{ formatPrice(kpiData.commission_cm?.commission_due || 0) }}</span>
+          </div>
+          <div class="cm-sum-item">
+            <span class="cm-sum-lbl">Marge Brute Canaux</span>
+            <span class="cm-sum-val text-emerald">+{{ formatPrice(kpiData.commission_cm?.marge_eligible || 0) }}</span>
+          </div>
+          <div class="cm-sum-item">
+            <span class="cm-sum-lbl">Ventes Concernées</span>
+            <span class="cm-sum-val">{{ kpiData.commission_cm?.nb_ventes || 0 }}</span>
+          </div>
+        </div>
+
+        <!-- Lignes détaillées pour la CM -->
+        <div v-if="kpiData.commission_cm?.details?.length" class="cm-lines-mobile">
+          <div v-for="item in kpiData.commission_cm.details.slice(0, 15)" :key="item.id" class="cm-line-card">
+            <div class="cm-line-row">
+              <span class="cm-line-client font-bold">{{ item.client }}</span>
+              <span class="cm-line-comm text-indigo font-bold">+{{ formatPrice(item.commission) }}</span>
+            </div>
+            <div class="cm-line-row text-xs text-muted">
+              <span>{{ item.produit }} ({{ item.quantite }}x)</span>
+              <span>Marge : {{ formatPrice(item.marge) }}</span>
+            </div>
+            <div class="cm-line-row text-xs text-muted">
+              <span class="badge-mini-prov">{{ item.provenance }}</span>
+              <span>{{ item.date }}</span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -615,6 +683,74 @@
             <span v-else>Enregistrer les règles</span>
           </button>
         </form>
+    <!-- Modal Paramètres Commission Gestionnaire de Communauté (Admin uniquement) -->
+    <ion-modal :is-open="isCmConfigModalOpen && isSuperAdmin" @didDismiss="isCmConfigModalOpen = false" :initial-breakpoint="0.9" :breakpoints="[0, 0.9, 1]">
+      <ion-header>
+        <ion-toolbar class="modal-toolbar">
+          <ion-title>Règles Commission CM</ion-title>
+          <ion-buttons slot="end">
+            <ion-button @click="isCmConfigModalOpen = false">
+              <ion-icon :icon="closeOutline" />
+            </ion-button>
+          </ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="ion-padding modal-config-content">
+        <form @submit.prevent="saveCmConfig">
+          <div class="m-form-row">
+            <div class="m-form-group">
+              <label class="m-form-label">Taux com sur marge (%)</label>
+              <input
+                v-model.number="cmConfigForm.taux_commission"
+                type="number"
+                step="0.1"
+                min="0"
+                max="100"
+                class="m-form-input"
+                placeholder="20"
+                required
+              />
+            </div>
+            <div class="m-form-group">
+              <label class="m-form-label">Date d'effet (dès)</label>
+              <input
+                v-model="cmConfigForm.date_debut"
+                type="date"
+                class="m-form-input"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="m-form-group">
+            <label class="m-form-label">Provenances éligibles</label>
+            <div class="m-prov-checkboxes">
+              <label v-for="prov in provenances" :key="prov.id" class="m-prov-checkbox-label">
+                <input type="checkbox" :value="prov.id" v-model="cmConfigForm.provenances" />
+                <span>{{ prov.label }}</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="m-form-group">
+            <label class="m-form-label">Notes / Instructions</label>
+            <input
+              v-model="cmConfigForm.notes"
+              type="text"
+              class="m-form-input"
+              placeholder="Ex: Commission 20% sur marge Facebook / WhatsApp"
+            />
+          </div>
+
+          <div v-if="cmConfigError" class="m-alert-error">
+            {{ cmConfigError }}
+          </div>
+
+          <button type="submit" class="btn-save-config" :disabled="savingCmConfig">
+            <span v-if="savingCmConfig">Enregistrement...</span>
+            <span v-else>Enregistrer les règles CM</span>
+          </button>
+        </form>
       </ion-content>
     </ion-modal>
   </ion-page>
@@ -656,6 +792,8 @@ import {
   chevronDownOutline,
   chevronUpOutline,
   searchOutline,
+  walletOutline,
+  awardOutline,
 } from 'ionicons/icons'
 import apiClient from '../api/client'
 import { useAuth } from '../composables/useAuth'
@@ -663,7 +801,7 @@ import SaleModal from '../components/SaleModal.vue'
 import ClientModal from '../components/ClientModal.vue'
 import SearchableSelect from '../components/SearchableSelect.vue'
 
-const { user, isSuperAdmin } = useAuth()
+const { user, isSuperAdmin, isCommunityManager } = useAuth()
 
 const loading = ref(false)
 const kpiData = ref({
@@ -671,6 +809,8 @@ const kpiData = ref({
   marge_nette: 0,
   nombre_ventes: 0,
   quantite_totale: 0,
+  commission_cm: null,
+  commission_media_buyer: null,
   top_produits: [],
 })
 const recentSales = ref([])
@@ -1028,8 +1168,12 @@ async function loadDashboardData() {
     kpiData.value = {
       chiffre_affaires: kpis.chiffre_affaires ?? resData.chiffre_affaires ?? 0,
       marge_nette: kpis.marge_nette ?? resData.marge_nette ?? 0,
+      total_depenses: kpis.total_depenses ?? resData.total_depenses ?? 0,
+      revenu_net: kpis.revenu_net ?? resData.revenu_net ?? 0,
+      admin_finance: resData.admin_finance || null,
       nombre_ventes: kpis.nombre_ventes ?? resData.nombre_ventes ?? 0,
       quantite_totale: kpis.quantite_totale ?? resData.quantite_totale ?? 0,
+      commission_cm: resData.commission_cm || null,
       commission_media_buyer: resData.commission_media_buyer || null,
       top_produits: resData.top_produits || [],
     }
@@ -1038,6 +1182,58 @@ async function loadDashboardData() {
     console.error('Erreur chargement dashboard:', err)
   } finally {
     loading.value = false
+  }
+}
+
+// Community Manager Configuration Settings (Mobile)
+const isCmConfigModalOpen = ref(false)
+const savingCmConfig = ref(false)
+const cmConfigError = ref('')
+const cmConfigForm = ref({
+  taux_commission: 20,
+  date_debut: new Date().toISOString().substring(0, 10),
+  is_active: true,
+  notes: '',
+  provenances: []
+})
+
+function openCmConfigModal() {
+  if (!isSuperAdmin.value) return
+  const current = kpiData.value?.commission_cm?.config
+  if (current) {
+    cmConfigForm.value = {
+      taux_commission: current.taux_commission ?? 20,
+      date_debut: current.date_debut || new Date().toISOString().substring(0, 10),
+      is_active: current.is_active ?? true,
+      notes: current.notes || '',
+      provenances: (current.provenances || []).map(p => p.id)
+    }
+  } else {
+    cmConfigForm.value = {
+      taux_commission: 20,
+      date_debut: new Date().toISOString().substring(0, 10),
+      is_active: true,
+      notes: 'Commission 20% sur marge',
+      provenances: provenances.value.map(p => p.id)
+    }
+  }
+  cmConfigError.value = ''
+  isCmConfigModalOpen.value = true
+}
+
+async function saveCmConfig() {
+  if (!isSuperAdmin.value) return
+  savingCmConfig.value = true
+  cmConfigError.value = ''
+  try {
+    await apiClient.put('/ventes/commission-cm/', cmConfigForm.value)
+    isCmConfigModalOpen.value = false
+    await loadDashboardData()
+  } catch (err) {
+    console.error('Erreur sauvegarde config commission CM:', err)
+    cmConfigError.value = err.response?.data?.error || err.message || 'Erreur lors de la sauvegarde.'
+  } finally {
+    savingCmConfig.value = false
   }
 }
 
@@ -2222,5 +2418,118 @@ onIonViewWillEnter(() => {
   font-size: 10px;
   cursor: pointer;
   padding: 2px;
+}
+
+.kpi-icon.rose {
+  color: #F43F5E;
+}
+
+.kpi-value.rose {
+  color: #FB7185;
+}
+
+.kpi-value.luxury {
+  color: #34D399;
+  font-weight: 800;
+}
+
+.kpi-card-admin-net {
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(15, 23, 42, 0.9) 100%);
+}
+
+/* Community Manager Mobile Styles */
+.cm-points-box {
+  background: rgba(99, 102, 241, 0.15) !important;
+  border-color: rgba(99, 102, 241, 0.35) !important;
+}
+.cm-points-box .points-val {
+  color: #818CF8 !important;
+}
+
+.kpi-card-cm-mobile {
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(15, 23, 42, 0.85) 100%);
+}
+
+.cm-mobile-card {
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.05) 0%, rgba(15, 23, 42, 0.95) 100%);
+}
+
+.text-indigo {
+  color: #818CF8;
+}
+
+.cm-summary-mobile {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  background: rgba(11, 17, 32, 0.6);
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  margin-bottom: 12px;
+}
+
+.cm-sum-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+}
+
+.cm-sum-lbl {
+  font-size: 0.65rem;
+  color: #94A3B8;
+  font-weight: 600;
+}
+
+.cm-sum-val {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.cm-lines-mobile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cm-line-card {
+  background: rgba(11, 17, 32, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cm-line-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cm-line-client {
+  font-size: 0.8rem;
+  color: #F8FAFC;
+}
+
+.cm-line-comm {
+  font-size: 0.85rem;
+}
+
+.badge-mini-prov {
+  background: rgba(99, 102, 241, 0.15);
+  color: #A5B4FC;
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 0.65rem;
+  font-weight: 600;
 }
 </style>

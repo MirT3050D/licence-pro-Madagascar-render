@@ -95,22 +95,24 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 # Uses DATABASE_URL (Neon.tech PostgreSQL) if provided, otherwise falls back to SQLite
-DATABASE_URL = os.getenv('DATABASE_URL')
-if DATABASE_URL:
-    DATABASES = {
-        'default': dj_database_url.config(
-            default=DATABASE_URL,
-            conn_max_age=600,
-            conn_health_checks=True,
-        )
-    }
-else:
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
-        }
-    }
+LOCAL_DB_URL = os.getenv('LOCAL_DATABASE_URL', 'postgresql://postgres:admin123@localhost:5432/licence_pro_mada')
+REMOTE_DB_URL = os.getenv('REMOTE_DATABASE_URL')
+DATABASE_URL = os.getenv('DATABASE_URL', LOCAL_DB_URL)
+
+DATABASES = {
+    'default': dj_database_url.parse(
+        DATABASE_URL,
+        conn_max_age=600,
+        conn_health_checks=True,
+    ),
+}
+
+if REMOTE_DB_URL:
+    DATABASES['remote'] = dj_database_url.parse(
+        REMOTE_DB_URL,
+        conn_max_age=600,
+        conn_health_checks=True,
+    )
 
 
 # Password validation
@@ -187,3 +189,7 @@ SIMPLE_JWT = {
 # CORS settings (Allows Electron Desktop .exe and Ionic Mobile .apk to connect seamlessly)
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
+
+# Intégration Google Sheet Webhook
+GOOGLE_SHEET_WEBHOOK_URL = os.getenv('GOOGLE_SHEET_WEBHOOK_URL', '')
+

@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from django.db import transaction
+from django.utils import timezone
 from .models import Produit, Prix, Activation
 
 
@@ -76,7 +77,10 @@ class ProduitSerializer(serializers.ModelSerializer):
             if prix_nouveau is not None:
                 current_price = instance.prix_actif
                 if current_price is None or float(current_price) != float(prix_nouveau):
-                    Prix.objects.filter(produit=instance, is_active=True).update(is_active=False)
+                    Prix.objects.filter(produit=instance, is_active=True).update(
+                        is_active=False,
+                        updated_at=timezone.now()
+                    )
                     Prix.objects.create(
                         produit=instance,
                         prix=prix_nouveau,

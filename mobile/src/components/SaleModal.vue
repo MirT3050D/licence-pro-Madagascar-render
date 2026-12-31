@@ -143,6 +143,27 @@
                 <ion-icon :icon="trashOutline" />
               </button>
             </div>
+
+            <!-- Fournisseur & N° Commande spécifique à ce produit -->
+            <div class="article-supplier-mobile-box">
+              <div class="supplier-mobile-header">
+                <ion-icon :icon="pricetagOutline" class="supplier-icon-sm" />
+                <span>Fournisseur & Commande de ce produit :</span>
+              </div>
+              <div class="supplier-mobile-inputs">
+                <select v-model="item.fournisseur_id" class="mobile-select-mini">
+                  <option :value="null">-- Fournisseur (optionnel) --</option>
+                  <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.nom }}</option>
+                </select>
+                <input
+                  v-model="item.numero_commande_fournisseur"
+                  type="text"
+                  placeholder="N° Commande (ex: CMD-1234)"
+                  class="mobile-input mobile-input-mini font-mono"
+                  title="Numéro de commande d'achat auprès du fournisseur"
+                />
+              </div>
+            </div>
           </div>
 
           <div class="subtotal-row">
@@ -175,10 +196,21 @@
       <!-- 5. FOURNISSEUR & N° COMMANDE (TRAÇABILITÉ ACHAT) -->
       <div class="form-section">
         <div class="section-title">
-          <span>Fournisseur d'achat</span>
-          <button type="button" @click="showQuickSupplier = !showQuickSupplier" class="btn-text-action">
-            {{ showQuickSupplier ? 'Choisir existant' : '+ Créer un fournisseur' }}
-          </button>
+          <span>Fournisseur d'achat (Global)</span>
+          <div class="header-action-group">
+            <button
+              v-if="selectedSupplierId && orderArticles.length > 1"
+              type="button"
+              @click="applyGlobalSupplierToAllMobile"
+              class="btn-text-action"
+              title="Copier ce fournisseur et ce numéro sur tous les articles"
+            >
+              ⤓ Tous
+            </button>
+            <button type="button" @click="showQuickSupplier = !showQuickSupplier" class="btn-text-action">
+              {{ showQuickSupplier ? 'Choisir existant' : '+ Créer un fournisseur' }}
+            </button>
+          </div>
         </div>
 
         <!-- Quick new supplier -->
@@ -281,7 +313,7 @@ import {
   IonIcon,
   IonContent,
 } from '@ionic/vue'
-import { closeOutline, addOutline, trashOutline, refreshOutline } from 'ionicons/icons'
+import { closeOutline, addOutline, trashOutline, refreshOutline, pricetagOutline } from 'ionicons/icons'
 import apiClient from '../api/client'
 import { useSaleDraft } from '../composables/useSaleDraft'
 import SearchableSelect from './SearchableSelect.vue'
@@ -352,7 +384,7 @@ const selectedClientId = ref('')
 const selectedPaymentMethodId = ref('')
 const selectedSupplierId = ref(null)
 const supplierOrderNumber = ref('')
-const orderArticles = ref([{ produit_id: '', quantite: 1, prix_unitaire: 0 }])
+const orderArticles = ref([{ produit_id: '', quantite: 1, prix_unitaire: 0, fournisseur_id: null, numero_commande_fournisseur: '' }])
 
 const isEditing = computed(() => !!props.saleToEdit)
 
@@ -476,6 +508,8 @@ function populateFromSale(sale) {
         produit_id: prodId,
         quantite: cmd.quantite || 1,
         prix_unitaire: Number(cmd.prix_unitaire || 0),
+        fournisseur_id: cmd.fournisseur?.id || cmd.fournisseur_id || (sale.fournisseur?.id || null),
+        numero_commande_fournisseur: cmd.numero_commande_fournisseur || cmd.numero_commande || (sale.numero_commande_fournisseur || ''),
       }
     })
   } else {
@@ -490,6 +524,8 @@ function resetArticlesToDefault() {
       produit_id: firstProd ? firstProd.id : '',
       quantite: 1,
       prix_unitaire: firstProd ? Number(firstProd.prix_actif ?? firstProd.prix_achat ?? 0) : 0,
+      fournisseur_id: selectedSupplierId.value || null,
+      numero_commande_fournisseur: supplierOrderNumber.value || '',
     },
   ]
 }
@@ -577,6 +613,16 @@ function addArticleRow() {
     produit_id: firstProd ? firstProd.id : '',
     quantite: 1,
     prix_unitaire: firstProd ? Number(firstProd.prix_actif ?? firstProd.prix_achat ?? 0) : 0,
+    fournisseur_id: selectedSupplierId.value || null,
+    numero_commande_fournisseur: supplierOrderNumber.value || '',
+  })
+}
+
+function applyGlobalSupplierToAllMobile() {
+  if (!selectedSupplierId.value && !supplierOrderNumber.value) return
+  orderArticles.value.forEach((art) => {
+    if (selectedSupplierId.value) art.fournisseur_id = Number(selectedSupplierId.value)
+    if (supplierOrderNumber.value) art.numero_commande_fournisseur = supplierOrderNumber.value
   })
 }
 
@@ -645,6 +691,8 @@ async function submitSale() {
         produit_id: a.produit_id,
         quantite: a.quantite,
         prix_unitaire: a.prix_unitaire,
+        fournisseur_id: a.fournisseur_id ? Number(a.fournisseur_id) : null,
+        numero_commande_fournisseur: a.numero_commande_fournisseur ? a.numero_commande_fournisseur.trim() : null,
       })),
     }
 
@@ -1008,5 +1056,57 @@ function handleDismiss() {
 
 .mt-3 {
   margin-top: 12px;
+}
+
+/* Article Supplier Traceability Mobile */
+.article-supplier-mobile-box {
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: rgba(13, 148, 136, 0.08);
+  border: 1px solid rgba(13, 148, 136, 0.25);
+  border-radius: 8px;
+}
+
+.supplier-mobile-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #5EEAD4;
+  margin-bottom: 6px;
+}
+
+.supplier-icon-sm {
+  font-size: 0.85rem;
+}
+
+.supplier-mobile-inputs {
+  display: flex;
+  gap: 6px;
+}
+
+.mobile-select-mini {
+  flex: 1;
+  background: #0B132B;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  color: #FFFFFF;
+  padding: 6px 8px;
+  font-size: 0.76rem;
+  outline: none;
+}
+
+.mobile-input-mini {
+  flex: 1;
+  padding: 6px 8px;
+  font-size: 0.76rem;
+  border-radius: 6px;
+}
+
+.header-action-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 </style>

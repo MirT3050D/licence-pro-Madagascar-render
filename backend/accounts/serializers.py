@@ -31,6 +31,17 @@ class UtilisateurSerializer(serializers.ModelSerializer):
     def get_ventes_count(self, obj):
         return obj.ventes.count()
 
+
+class UtilisateurSimpleSerializer(serializers.ModelSerializer):
+    role = RoleSerializer(read_only=True)
+
+    class Meta:
+        model = Utilisateur
+        fields = [
+            'id', 'nom', 'prenom', 'numero', 'email', 'role',
+            'is_active', 'is_staff', 'is_superuser'
+        ]
+
     def create(self, validated_data):
         password = validated_data.pop('password', None)
         user = Utilisateur(**validated_data)

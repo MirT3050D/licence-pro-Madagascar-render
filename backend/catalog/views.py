@@ -2,6 +2,7 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.db import transaction
+from django.utils import timezone
 from .models import Produit, Prix, Activation
 from .serializers import ProduitSerializer, PrixSerializer, ActivationSerializer
 
@@ -35,7 +36,10 @@ class ProduitViewSet(viewsets.ModelViewSet):
 
         with transaction.atomic():
             # Désactiver tous les prix précédents pour ce produit
-            Prix.objects.filter(produit=produit, is_active=True).update(is_active=False)
+            Prix.objects.filter(produit=produit, is_active=True).update(
+                is_active=False,
+                updated_at=timezone.now()
+            )
 
             # Créer le nouveau prix actif
             prix_obj = Prix.objects.create(

@@ -130,6 +130,14 @@
       </div>
     </div>
 
+    <!-- Feedback Banner / Action Message -->
+    <div v-if="actionMessage" class="action-alert animate-fade" :class="actionType">
+      <CheckCircle2 v-if="actionType === 'success'" :size="18" class="text-emerald flex-shrink-0" />
+      <AlertCircle v-else :size="18" class="text-rose flex-shrink-0" />
+      <span>{{ actionMessage }}</span>
+      <button @click="actionMessage = ''" class="btn-clear-alert"><X :size="14" /></button>
+    </div>
+
     <!-- Clients Table -->
     <div class="card p-0">
       <div class="table-container">
@@ -222,6 +230,10 @@
               </td>
               <td style="text-align: right;">
                 <div class="actions-group">
+                  <button @click="openEditModal(client)" class="btn btn-secondary btn-xs btn-edit" title="Modifier le client">
+                    <Edit3 :size="13" />
+                    <span>Modifier</span>
+                  </button>
                   <button @click="viewHistory(client)" class="btn btn-secondary btn-xs" title="Historique d'achats">
                     <History :size="14" />
                     <span>Historique</span>
@@ -242,22 +254,32 @@
       </div>
     </div>
 
-    <!-- MODAL: Créer un Client -->
-    <div v-if="showCreateModal" class="modal-backdrop">
+    <!-- MODAL: Créer ou Modifier un Client -->
+    <div v-if="showModal" class="modal-backdrop" @click.self="closeModal">
       <div class="modal-card card animate-fade" style="max-width: 480px;">
         <div class="modal-header">
-          <h3>Nouveau Client</h3>
-          <button @click="showCreateModal = false" class="btn-close"><X :size="20" /></button>
+          <div>
+            <h3>{{ isEditing ? 'Modifier Client' : 'Nouveau Client' }}</h3>
+            <span class="text-xs text-muted">
+              {{ isEditing ? 'Mettez à jour les coordonnées et la provenance du client' : 'Ajoutez un nouveau client à votre répertoire' }}
+            </span>
+          </div>
+          <button @click="closeModal" class="btn-close"><X :size="20" /></button>
         </div>
 
-        <form @submit.prevent="submitCreateClient" class="modal-body">
+        <form @submit.prevent="submitClientForm" class="modal-body">
+          <div v-if="modalError" class="modal-error-alert animate-fade">
+            <AlertCircle :size="16" class="flex-shrink-0" />
+            <span>{{ modalError }}</span>
+          </div>
+
           <div class="form-group">
-            <label class="form-label">Nom complet / Entreprise *</label>
+            <label class="form-label required">Nom complet / Entreprise *</label>
             <input v-model="form.nom" required type="text" class="form-input" placeholder="Ex: Jean Dupont" />
           </div>
 
           <div class="form-group">
-            <label class="form-label">Numéro de téléphone</label>
+            <label class="form-label">Numéro de téléphone / WhatsApp</label>
             <input v-model="form.numero" type="text" class="form-input" placeholder="Ex: 034 12 345 67" />
           </div>
 
@@ -313,10 +335,10 @@
           </div>
 
           <div class="modal-actions">
-            <button @click="showCreateModal = false" type="button" class="btn btn-secondary">Annuler</button>
+            <button @click="closeModal" type="button" class="btn btn-secondary">Annuler</button>
             <button type="submit" class="btn btn-primary" :disabled="submitting">
-              <span v-if="submitting">Création...</span>
-              <span v-else>Enregistrer</span>
+              <span v-if="submitting">{{ isEditing ? 'Mise à jour...' : 'Création...' }}</span>
+              <span v-else>{{ isEditing ? 'Mettre à jour' : 'Enregistrer' }}</span>
             </button>
           </div>
         </form>
@@ -389,7 +411,10 @@ import {
   Check,
   ArrowUpDown,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Edit3,
+  CheckCircle2,
+  AlertCircle,
 } from '@lucide/vue'
 import apiClient from '../api/client'
 import MultiSelectDropdown from '../components/MultiSelectDropdown.vue'
@@ -411,7 +436,14 @@ const sortSelectValue = ref('nom-asc')
 
 let searchTimeout = null
 
-const showCreateModal = ref(false)
+// Modals & Feedback
+const showModal = ref(false)
+const isEditing = ref(false)
+const editingClientId = ref(null)
+const modalError = ref('')
+const actionMessage = ref('')
+const actionType = ref('success')
+
 const showHistoryModal = ref(false)
 const selectedClientHistory = ref(null)
 const submitting = ref(false)
@@ -615,19 +647,72 @@ async function fetchProvenances() {
   }
 }
 
-function openCreateModal() {
-  form.value = { nom: '', numero: '', provenance_id: null }
-  showCreateModal.value = true
+function showFeedback(msg, type = 'success') {
+  actionMessage.value = msg
+  actionType.value = type
+  setTimeout(() => {
+    if (actionMessage.value === msg) {
+      actionMessage.value = ''
+    }
+  }, 4000)
 }
 
-async function submitCreateClient() {
+function openCreateModal() {
+  isEditing.value = false
+  editingClientId.value = null
+  modalError.value = ''
+  form.value = { nom: '', numero: '', provenance_id: null }
+  showModal.value = true
+}
+
+function openEditModal(client) {
+  isEditing.value = true
+  editingClientId.value = client.id
+  modalError.value = ''
+  form.value = {
+    nom: client.nom || '',
+    numero: client.numero || '',
+    provenance_id: client.provenance ? client.provenance.id : null,
+  }
+  showModal.value = true
+}
+
+function closeModal() {
+  showModal.value = false
+  modalError.value = ''
+  showInlineProv.value = false
+}
+
+async function submitClientForm() {
+  if (!form.value.nom?.trim()) {
+    modalError.value = "Veuillez renseigner un nom complet pour le client."
+    return
+  }
   submitting.value = true
+  modalError.value = ''
   try {
-    await apiClient.post('/clients/', form.value)
-    showCreateModal.value = false
+    const payload = {
+      nom: form.value.nom.trim(),
+      numero: form.value.numero ? form.value.numero.trim() : null,
+      provenance_id: form.value.provenance_id || null,
+    }
+
+    if (isEditing.value) {
+      await apiClient.put(`/clients/${editingClientId.value}/`, payload)
+      showFeedback(`Le client « ${payload.nom} » a été mis à jour avec succès !`)
+    } else {
+      await apiClient.post('/clients/', payload)
+      showFeedback(`Le client « ${payload.nom} » a été créé avec succès !`)
+    }
+    closeModal()
     await fetchClients()
   } catch (err) {
-    alert(err.response?.data?.detail || "Erreur lors de la création du client")
+    modalError.value =
+      err.response?.data?.nom?.[0] ||
+      err.response?.data?.numero?.[0] ||
+      err.response?.data?.detail ||
+      err.response?.data?.error ||
+      "Une erreur est survenue lors de l'enregistrement du client."
   } finally {
     submitting.value = false
   }
@@ -644,9 +729,10 @@ async function viewHistory(client) {
 }
 
 async function deleteClient(client) {
-  if (!confirm(`Supprimer le client "${client.nom}" ?`)) return
+  if (!confirm(`Supprimer définitivement le client « ${client.nom} » ?`)) return
   try {
     await apiClient.delete(`/clients/${client.id}/`)
+    showFeedback(`Le client « ${client.nom} » a été supprimé.`, 'success')
     await fetchClients()
   } catch (err) {
     alert("Impossible de supprimer ce client car il est rattaché à des ventes existantes.")
@@ -1088,5 +1174,62 @@ onMounted(() => {
 .form-input-sm {
   padding: 0.4rem 0.65rem;
   font-size: 0.85rem;
+}
+
+.btn-edit:hover {
+  background: var(--primary-light, rgba(0, 210, 255, 0.15));
+  border-color: var(--primary, #00d2ff);
+  color: #fff;
+}
+
+/* Action Feedback Alert */
+.action-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1.25rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-bottom: 1rem;
+}
+
+.action-alert.success {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #34d399;
+}
+
+.action-alert.error {
+  background: rgba(244, 63, 94, 0.12);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  color: #fb7185;
+}
+
+.btn-clear-alert {
+  background: none;
+  border: none;
+  color: inherit;
+  margin-left: auto;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.btn-clear-alert:hover {
+  opacity: 1;
+}
+
+/* Modal Error Alert */
+.modal-error-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: rgba(244, 63, 94, 0.12);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  color: #fb7185;
+  font-size: 0.825rem;
+  margin-bottom: 0.75rem;
 }
 </style>

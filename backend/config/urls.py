@@ -24,7 +24,7 @@ def home_view(request):
     })
 
 from rest_framework.routers import DefaultRouter
-from sales.views import MethodePaiementViewSet, FournisseurViewSet
+from sales.views import MethodePaiementViewSet, FournisseurViewSet, SyncDatabaseView
 
 payment_router = DefaultRouter()
 payment_router.register(r'', MethodePaiementViewSet, basename='methode-paiement-direct')
@@ -34,6 +34,7 @@ fournisseur_router.register(r'', FournisseurViewSet, basename='fournisseur-direc
 
 urlpatterns = [
     path('', home_view, name='home'),
+    path('api/', home_view, name='api-home'),
     path('admin/', admin.site.urls),
     
     # API endpoints
@@ -42,6 +43,9 @@ urlpatterns = [
     path('api/clients/', include('clients.urls')),
     path('api/produits/', include('catalog.urls')),
     path('api/ventes/', include('sales.urls')),
+    path('api/sync/', include([
+        path('', SyncDatabaseView.as_view(), name='sync-database-root')
+    ])),
     path('api/methodes-paiement/', include(payment_router.urls)),
     path('api/fournisseurs/', include(fournisseur_router.urls)),
     path('api/ai/', include('ai_assistant.urls')),
