@@ -1,128 +1,138 @@
 <template>
   <div class="suppliers-view">
-    <!-- Header with Stats & Actions -->
-    <div class="view-header">
-      <div class="header-info">
-        <div class="title-with-badge">
-          <h2>Fournisseurs & Partenaires</h2>
-          <span class="badge badge-primary">{{ suppliers.length }} fournisseurs</span>
-        </div>
-        <p class="text-sm text-muted">
-          Gérez vos plateformes d'achat et grossistes (Kinguin, G2A, Eneba, Grossistes...) pour une traçabilité totale de vos clés de licences.
-        </p>
-      </div>
-
-      <div class="header-actions">
-        <button @click="openCreateModal" class="btn btn-primary">
-          <Plus :size="18" />
-          <span>Nouveau Fournisseur</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Alert notification -->
-    <div v-if="actionMessage" class="action-alert animate-fade">
-      <CheckCircle2 :size="18" class="text-emerald flex-shrink-0" />
-      <span>{{ actionMessage }}</span>
-      <button @click="actionMessage = ''" class="btn-clear-alert"><X :size="14" /></button>
-    </div>
-
-    <!-- Error notification -->
-    <div v-if="errorMessage" class="action-alert error-alert animate-fade">
-      <AlertCircle :size="18" class="text-rose flex-shrink-0" />
-      <span>{{ errorMessage }}</span>
-      <button @click="errorMessage = ''" class="btn-clear-alert"><X :size="14" /></button>
-    </div>
-
-    <!-- KPI Summary Cards -->
+    <!-- KPI Summary Strip -->
     <div class="kpi-grid">
       <div class="card kpi-card">
         <div class="kpi-icon-box cyan">
-          <Truck :size="22" />
+          <Truck :size="18" />
         </div>
         <div class="kpi-body">
-          <span class="kpi-label">TOTAL FOURNISSEURS</span>
-          <span class="kpi-value">{{ suppliers.length }}</span>
+          <span class="kpi-label">Total fournisseurs</span>
+          <span class="kpi-value tabular-nums">{{ formatNumber(suppliers.length) }}</span>
         </div>
       </div>
 
       <div class="card kpi-card">
         <div class="kpi-icon-box emerald">
-          <CheckCircle2 :size="22" />
+          <CheckCircle2 :size="18" />
         </div>
         <div class="kpi-body">
-          <span class="kpi-label">FOURNISSEURS ACTIFS</span>
-          <span class="kpi-value text-emerald">{{ activeCount }}</span>
+          <span class="kpi-label">Fournisseurs actifs</span>
+          <span class="kpi-value text-emerald tabular-nums">{{ formatNumber(activeCount) }}</span>
         </div>
       </div>
 
       <div class="card kpi-card">
         <div class="kpi-icon-box amber">
-          <ShoppingCart :size="22" />
+          <ShoppingCart :size="18" />
         </div>
         <div class="kpi-body">
-          <span class="kpi-label">COMMANDES RATTACHÉES</span>
-          <span class="kpi-value text-amber">{{ totalSalesCount }}</span>
+          <span class="kpi-label">Commandes rattachées</span>
+          <span class="kpi-value text-amber tabular-nums">{{ formatNumber(totalSalesCount) }}</span>
         </div>
       </div>
 
       <div class="card kpi-card">
-        <div class="kpi-icon-box purple">
-          <Award :size="22" />
+        <div class="kpi-icon-box violet">
+          <Award :size="18" />
         </div>
         <div class="kpi-body">
-          <span class="kpi-label">FOURNISSEUR TOP</span>
-          <span class="kpi-value text-purple font-truncate" :title="topSupplierName">
+          <span class="kpi-label">Fournisseur top</span>
+          <span class="kpi-value text-violet kpi-truncate" :title="topSupplierName">
             {{ topSupplierName }}
           </span>
         </div>
       </div>
     </div>
 
-    <!-- Toolbar & Search -->
-    <div class="toolbar card">
+    <!-- Single-Row Toolbar -->
+    <div class="card toolbar">
       <div class="search-box">
-        <Search :size="18" class="search-icon" />
+        <Search :size="16" class="search-icon" />
         <input
+          id="supplier-search"
           v-model="searchQuery"
+          name="supplier-search"
           type="text"
           class="form-input search-input"
-          placeholder="Rechercher par nom (ex: Kinguin, G2A), contact ou notes..."
+          placeholder="Rechercher par nom (Kinguin, G2A), contact ou notes..."
+          aria-label="Rechercher un fournisseur"
         />
-        <button v-if="searchQuery" @click="searchQuery = ''" class="btn-clear-search">
+        <button
+          v-if="searchQuery"
+          type="button"
+          class="btn-clear-search"
+          aria-label="Effacer la recherche"
+          @click="searchQuery = ''"
+        >
           <X :size="14" />
         </button>
       </div>
 
-      <div class="filter-pills">
+      <div class="segmented-tabs" role="tablist" aria-label="Filtrer par statut">
         <button
-          @click="statusFilter = 'all'"
-          class="pill-btn"
+          type="button"
+          role="tab"
+          :aria-selected="statusFilter === 'all'"
+          class="seg-btn"
           :class="{ active: statusFilter === 'all' }"
+          @click="statusFilter = 'all'"
         >
-          Tous ({{ suppliers.length }})
+          <span>Tous</span>
+          <span class="seg-count tabular-nums">{{ suppliers.length }}</span>
         </button>
         <button
-          @click="statusFilter = 'active'"
-          class="pill-btn"
+          type="button"
+          role="tab"
+          :aria-selected="statusFilter === 'active'"
+          class="seg-btn"
           :class="{ active: statusFilter === 'active' }"
+          @click="statusFilter = 'active'"
         >
-          Actifs ({{ activeCount }})
+          <span>Actifs</span>
+          <span class="seg-count tabular-nums">{{ activeCount }}</span>
         </button>
         <button
-          @click="statusFilter = 'inactive'"
-          class="pill-btn"
+          type="button"
+          role="tab"
+          :aria-selected="statusFilter === 'inactive'"
+          class="seg-btn"
           :class="{ active: statusFilter === 'inactive' }"
+          @click="statusFilter = 'inactive'"
         >
-          Inactifs ({{ inactiveCount }})
+          <span>Inactifs</span>
+          <span class="seg-count tabular-nums">{{ inactiveCount }}</span>
         </button>
       </div>
+
+      <button type="button" class="btn btn-primary toolbar-cta" @click="openCreateModal">
+        <Plus :size="16" />
+        <span>Nouveau Fournisseur</span>
+      </button>
     </div>
 
-    <!-- Loading State -->
-    <div v-if="loading" class="loading-state">
-      <RefreshCw :size="32" class="spin-icon text-primary" />
-      <span>Chargement des fournisseurs...</span>
+    <!-- Skeleton Loading State -->
+    <div v-if="loading" class="suppliers-grid" aria-busy="true" aria-label="Chargement des fournisseurs">
+      <div v-for="n in 6" :key="n" class="card supplier-card">
+        <div class="card-header-row">
+          <div class="supplier-brand">
+            <span class="skeleton-bar" style="width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;"></span>
+            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+              <span class="skeleton-bar" style="width: 120px; height: 14px;"></span>
+              <span class="skeleton-bar" style="width: 85px; height: 11px;"></span>
+            </div>
+          </div>
+          <span class="skeleton-bar" style="width: 66px; height: 24px; border-radius: 9999px;"></span>
+        </div>
+        <div class="supplier-body-box">
+          <span class="skeleton-bar" style="width: 90%; height: 12px;"></span>
+          <span class="skeleton-bar" style="width: 68%; height: 12px;"></span>
+        </div>
+        <div class="card-footer-row">
+          <span class="skeleton-bar" style="width: 90px; height: 12px;"></span>
+          <span class="skeleton-bar" style="width: 150px; height: 30px; border-radius: 8px;"></span>
+        </div>
+      </div>
     </div>
 
     <!-- Suppliers Grid -->
@@ -130,99 +140,132 @@
       <div
         v-for="item in filteredSuppliers"
         :key="item.id"
-        class="card supplier-card"
+        class="card supplier-card animate-fade"
         :class="{ 'card-inactive': !item.is_active }"
       >
-        <!-- Header: Avatar, Name & Status Switch -->
         <div class="card-header-row">
           <div class="supplier-brand">
             <div class="brand-avatar" :class="getAvatarClass(item.nom)">
               <span>{{ getInitials(item.nom) }}</span>
             </div>
             <div class="brand-text">
-              <h3 class="supplier-name">{{ item.nom }}</h3>
+              <h3 class="supplier-name" :title="item.nom">{{ item.nom }}</h3>
               <span class="supplier-date">Ajouté le {{ formatDate(item.created_at) }}</span>
             </div>
           </div>
 
-          <!-- Quick Toggle Active Status -->
           <button
-            @click="toggleActive(item)"
+            type="button"
             class="status-toggle-btn"
             :class="item.is_active ? 'toggle-on' : 'toggle-off'"
             :title="item.is_active ? 'Cliquer pour désactiver' : 'Cliquer pour activer'"
             :disabled="togglingId === item.id"
+            @click="toggleActive(item)"
           >
             <span class="toggle-indicator"></span>
-            <span class="toggle-text">{{ item.is_active ? 'Actif' : 'Désactivé' }}</span>
+            <span>{{ item.is_active ? 'Actif' : 'Inactif' }}</span>
           </button>
         </div>
 
-        <!-- Details Box -->
         <div class="supplier-body-box">
-          <!-- Web Link -->
           <div v-if="item.site_web" class="info-row">
             <span class="info-lbl">
               <Globe :size="13" />
-              <span>Portail / Site web :</span>
+              <span>Portail</span>
             </span>
             <div class="link-actions">
-              <a :href="normalizeUrl(item.site_web)" target="_blank" rel="noopener noreferrer" class="link-anchor" :title="item.site_web">
+              <a
+                v-if="safeHttpUrl(item.site_web)"
+                :href="safeHttpUrl(item.site_web)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="link-anchor"
+                :title="item.site_web"
+              >
                 <span>{{ cleanUrlDisplay(item.site_web) }}</span>
-                <ExternalLink :size="12" />
+                <ExternalLink :size="11" class="flex-shrink-0" />
               </a>
-              <button @click="copyText(item.site_web, 'Lien copié !')" class="btn-copy-mini" title="Copier le lien">
+              <span v-else class="contact-val" :title="item.site_web">{{ item.site_web }}</span>
+              <button
+                type="button"
+                class="btn-copy-mini"
+                title="Copier le lien"
+                aria-label="Copier le lien du site"
+                @click="copyText(item.site_web, 'Lien copié dans le presse-papiers.')"
+              >
                 <Copy :size="11" />
               </button>
             </div>
           </div>
 
-          <!-- Contact / Téléphone / WhatsApp -->
           <div v-if="item.contact" class="info-row">
             <span class="info-lbl">
               <MessageSquare :size="13" />
-              <span>Contact :</span>
+              <span>Contact</span>
             </span>
             <div class="link-actions">
-              <span class="contact-val">{{ item.contact }}</span>
-              <button @click="copyText(item.contact, 'Contact copié !')" class="btn-copy-mini" title="Copier le contact">
+              <span class="contact-val" :title="item.contact">{{ item.contact }}</span>
+              <button
+                type="button"
+                class="btn-copy-mini"
+                title="Copier le contact"
+                aria-label="Copier le contact"
+                @click="copyText(item.contact, 'Contact copié dans le presse-papiers.')"
+              >
                 <Copy :size="11" />
               </button>
             </div>
           </div>
 
-          <!-- Notes / Infos -->
           <div v-if="item.notes" class="notes-box">
-            <span class="notes-lbl">Notes & Conditions :</span>
+            <span class="notes-lbl">Notes &amp; conditions</span>
             <p class="notes-text">{{ item.notes }}</p>
           </div>
 
           <div v-if="!item.site_web && !item.contact && !item.notes" class="empty-info-msg">
-            <span>Aucune coordonnée ou lien enregistré.</span>
+            Aucune coordonnée ou lien enregistré.
           </div>
         </div>
 
-        <!-- Footer: Stats & Actions -->
         <div class="card-footer-row">
-          <div class="sales-counter" :title="`${item.ventes_count || 0} vente(s) achetée(s) chez ce fournisseur`">
-            <ShoppingCart :size="14" class="text-secondary" />
-            <span class="text-xs">
-              <strong>{{ item.ventes_count || 0 }}</strong> {{ item.ventes_count === 1 ? 'commande' : 'commandes' }}
+          <div class="sales-counter" :title="`${item.ventes_count || 0} commande(s) rattachée(s)`">
+            <ShoppingCart :size="13" class="text-muted" />
+            <span class="text-xs text-secondary tabular-nums">
+              <strong class="text-main">{{ formatNumber(item.ventes_count || 0) }}</strong>
+              {{ item.ventes_count === 1 ? 'commande' : 'commandes' }}
             </span>
           </div>
 
           <div class="card-actions">
-            <button @click="openEditModal(item)" class="btn btn-secondary btn-sm" title="Modifier ce fournisseur">
-              <Edit3 :size="14" />
+            <button
+              v-if="suppliers.length > 1"
+              type="button"
+              class="btn btn-secondary btn-xs btn-merge"
+              title="Fusionner ce fournisseur vers un autre"
+              @click="openMergeModal(item)"
+            >
+              <GitMerge :size="12" />
+              <span>Fusionner</span>
+            </button>
+
+            <button
+              type="button"
+              class="btn btn-secondary btn-xs"
+              title="Modifier ce fournisseur"
+              @click="openEditModal(item)"
+            >
+              <Edit3 :size="12" />
               <span>Modifier</span>
             </button>
 
             <button
-              @click="confirmDelete(item)"
+              type="button"
               class="btn-icon btn-danger-icon"
-              title="Supprimer définitivement"
+              title="Supprimer ce fournisseur"
+              :aria-label="`Supprimer ${item.nom}`"
+              @click="confirmDelete(item)"
             >
-              <Trash2 :size="15" />
+              <Trash2 :size="14" />
             </button>
           </div>
         </div>
@@ -230,167 +273,271 @@
     </div>
 
     <!-- Empty State -->
-    <div v-else class="empty-state card">
-      <Truck :size="48" class="text-muted" />
+    <div v-else class="card empty-state">
+      <div class="empty-icon-wrap">
+        <Truck :size="28" class="text-muted" />
+      </div>
       <h3>Aucun fournisseur trouvé</h3>
-      <p class="text-muted text-sm" v-if="searchQuery || statusFilter !== 'all'">
-        Aucun résultat pour cette recherche. Essayez de réinitialiser vos filtres.
+      <p v-if="searchQuery || statusFilter !== 'all'" class="text-secondary text-sm">
+        Aucun résultat pour ces critères. Essayez de réinitialiser vos filtres.
       </p>
-      <p class="text-muted text-sm" v-else>
-        Enregistrez vos fournisseurs (Kinguin, G2A, etc.) pour tracer chaque commande de licence en binôme avec le numéro de transaction.
+      <p v-else class="text-secondary text-sm">
+        Enregistrez vos fournisseurs (Kinguin, G2A, etc.) pour tracer chaque commande de licence.
       </p>
-      <button @click="openCreateModal" class="btn btn-primary mt-3">
-        <Plus :size="16" />
-        <span>Créer un Fournisseur</span>
-      </button>
-    </div>
-
-    <!-- MODAL: Créer / Modifier Fournisseur -->
-    <div v-if="showModal" class="modal-backdrop" @click.self="showModal = false">
-      <div class="modal-card card animate-fade">
-        <div class="modal-header">
-          <div class="modal-title-wrap">
-            <div class="modal-icon-badge" :class="isEditing ? 'amber' : 'cyan'">
-              <Truck :size="20" />
-            </div>
-            <div>
-              <h3>{{ isEditing ? 'Modifier le Fournisseur' : 'Nouveau Fournisseur' }}</h3>
-              <span class="text-xs text-muted">
-                {{ isEditing ? 'Mise à jour des coordonnées et informations' : 'Ajoutez une source d\'approvisionnement pour vos licences' }}
-              </span>
-            </div>
-          </div>
-          <button @click="showModal = false" class="btn-close"><X :size="20" /></button>
-        </div>
-
-        <form @submit.prevent="submitForm" class="modal-body">
-          <!-- Quick Presets buttons (Creation only) -->
-          <div v-if="!isEditing" class="form-group presets-group">
-            <label class="form-label text-xs">Modèles rapides en 1 clic :</label>
-            <div class="presets-row">
-              <button
-                type="button"
-                v-for="preset in presets"
-                :key="preset.nom"
-                @click="applyPreset(preset)"
-                class="preset-chip"
-                :disabled="suppliers.some(s => s.nom.toLowerCase() === preset.nom.toLowerCase())"
-              >
-                <span>{{ preset.emoji }}</span>
-                <span>{{ preset.nom }}</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Nom -->
-          <div class="form-group">
-            <label class="form-label">Nom du fournisseur *</label>
-            <input
-              v-model="form.nom"
-              required
-              type="text"
-              class="form-input"
-              placeholder="Ex: Kinguin, G2A, Eneba, Grossiste Dubaï..."
-            />
-          </div>
-
-          <!-- Contact -->
-          <div class="form-group">
-            <label class="form-label">Contact / Référence</label>
-            <input
-              v-model="form.contact"
-              type="text"
-              class="form-input"
-              placeholder="Ex: WhatsApp +33..., Telegram @fournisseur, support@..."
-            />
-            <span class="form-hint">Numéro, Telegram ou email du commercial ou support vendeur.</span>
-          </div>
-
-          <!-- Site Web / Portail d'achat -->
-          <div class="form-group">
-            <label class="form-label">Site web / Portail d'achat direct</label>
-            <input
-              v-model="form.site_web"
-              type="text"
-              class="form-input"
-              placeholder="Ex: https://www.kinguin.net ou https://www.g2a.com"
-            />
-            <span class="form-hint">Lien direct vers la boutique pour acheter les clés en 1 clic.</span>
-          </div>
-
-          <!-- Notes / Infos -->
-          <div class="form-group">
-            <label class="form-label">Notes & Conditions de garantie</label>
-            <textarea
-              v-model="form.notes"
-              rows="3"
-              class="form-textarea text-sm"
-              placeholder="Ex: Clé livrée instantanément par email. Garantie réclamation 7 jours. Paiement via PayPal ou CB."
-            ></textarea>
-          </div>
-
-          <!-- Active Switch -->
-          <div class="form-group active-toggle-group">
-            <label class="checkbox-container">
-              <input type="checkbox" v-model="form.is_active" />
-              <span class="checkmark"></span>
-              <span class="checkbox-label">
-                <strong>Fournisseur actif</strong>
-                <span class="text-xs text-muted block">Proposé immédiatement dans le menu déroulant lors des enregistrements de vente.</span>
-              </span>
-            </label>
-          </div>
-
-          <!-- Modal Actions -->
-          <div class="modal-actions">
-            <button type="button" @click="showModal = false" class="btn btn-secondary">
-              Annuler
-            </button>
-            <button type="submit" class="btn btn-primary" :disabled="submitting || !form.nom.trim()">
-              <span v-if="submitting">Enregistrement...</span>
-              <span v-else>{{ isEditing ? 'Mettre à jour' : 'Créer le fournisseur' }}</span>
-            </button>
-          </div>
-        </form>
+      <div class="empty-actions">
+        <button
+          v-if="searchQuery || statusFilter !== 'all'"
+          type="button"
+          class="btn btn-secondary btn-sm"
+          @click="resetFilters"
+        >
+          Réinitialiser
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" @click="openCreateModal">
+          <Plus :size="15" />
+          <span>Créer un fournisseur</span>
+        </button>
       </div>
     </div>
 
-    <!-- MODAL: Confirmation Suppression -->
-    <div v-if="deleteModalItem" class="modal-backdrop" @click.self="deleteModalItem = null">
-      <div class="modal-card card delete-confirm-card animate-fade">
-        <div class="delete-icon-box">
-          <AlertTriangle :size="32" class="text-rose" />
+    <!-- Modal: Create / Edit Supplier -->
+    <BaseModal
+      v-model="showModal"
+      :title="isEditing ? 'Modifier le fournisseur' : 'Nouveau fournisseur'"
+      :subtitle="
+        isEditing
+          ? 'Mise à jour des coordonnées et informations.'
+          : 'Ajoutez une source d\'approvisionnement pour vos licences.'
+      "
+      size="md"
+      :persistent="submitting"
+    >
+      <form id="supplier-form" class="modal-form" @submit.prevent="submitForm">
+        <div v-if="!isEditing" class="presets-group">
+          <span class="presets-label">Modèles rapides en 1 clic</span>
+          <div class="presets-row">
+            <button
+              v-for="preset in presets"
+              :key="preset.nom"
+              type="button"
+              class="preset-chip"
+              :disabled="suppliers.some((s) => s.nom.toLowerCase() === preset.nom.toLowerCase())"
+              @click="applyPreset(preset)"
+            >
+              <component :is="preset.icon" :size="12" />
+              <span>{{ preset.nom }}</span>
+            </button>
+          </div>
         </div>
-        <h3>Confirmer la suppression</h3>
-        <p class="text-sm text-muted">
-          Êtes-vous certain de vouloir supprimer définitivement le fournisseur
-          <strong>« {{ deleteModalItem.nom }} »</strong> ?
-        </p>
 
-        <div v-if="deleteModalItem.ventes_count > 0" class="delete-warning-box">
+        <div class="form-group mb-0">
+          <label for="supplier-nom" class="form-label">Nom du fournisseur *</label>
+          <input
+            id="supplier-nom"
+            v-model="form.nom"
+            name="nom"
+            type="text"
+            class="form-input"
+            placeholder="Ex: Kinguin, G2A, Eneba, Grossiste Local..."
+            required
+            :disabled="submitting"
+          />
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="supplier-contact" class="form-label">Contact / Référence</label>
+          <input
+            id="supplier-contact"
+            v-model="form.contact"
+            name="contact"
+            type="text"
+            class="form-input"
+            placeholder="Ex: WhatsApp +33..., Telegram @fournisseur, support@..."
+            :disabled="submitting"
+          />
+          <span class="form-hint">Numéro, Telegram ou email du commercial ou support vendeur.</span>
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="supplier-site-web" class="form-label">Site web / Portail d'achat</label>
+          <input
+            id="supplier-site-web"
+            v-model="form.site_web"
+            name="site_web"
+            type="text"
+            class="form-input"
+            placeholder="Ex: https://www.kinguin.net ou https://www.g2a.com"
+            :disabled="submitting"
+          />
+          <span class="form-hint">Lien direct vers la boutique pour acheter les clés en 1 clic.</span>
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="supplier-notes" class="form-label">Notes &amp; conditions de garantie</label>
+          <textarea
+            id="supplier-notes"
+            v-model="form.notes"
+            name="notes"
+            rows="3"
+            class="form-textarea text-sm"
+            placeholder="Ex: Clé livrée instantanément par email. Garantie 7 jours."
+            :disabled="submitting"
+          ></textarea>
+        </div>
+
+        <label for="supplier-is-active" class="checkbox-card">
+          <input
+            id="supplier-is-active"
+            v-model="form.is_active"
+            name="is_active"
+            type="checkbox"
+            class="checkbox-native"
+            :disabled="submitting"
+          />
+          <span class="checkbox-text">
+            <strong>Fournisseur actif</strong>
+            <span class="text-xs text-muted">Proposé immédiatement lors de l'enregistrement d'une vente.</span>
+          </span>
+        </label>
+      </form>
+
+      <template #footer>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="submitting"
+          @click="showModal = false"
+        >
+          Annuler
+        </button>
+        <button
+          type="submit"
+          form="supplier-form"
+          class="btn btn-primary"
+          :disabled="submitting || !form.nom.trim()"
+        >
+          <RefreshCw v-if="submitting" :size="14" class="spin-icon" />
+          <span>{{ isEditing ? 'Mettre à jour' : 'Créer le fournisseur' }}</span>
+        </button>
+      </template>
+    </BaseModal>
+
+    <!-- Modal: Merge Supplier -->
+    <BaseModal
+      v-model="showMergeModal"
+      title="Fusionner un fournisseur"
+      subtitle="Transférez l'historique vers un autre fournisseur avant suppression."
+      size="md"
+      :persistent="merging"
+      @close="closeMergeModal"
+    >
+      <form v-if="mergeSourceItem" id="merge-form" class="modal-form" @submit.prevent="executeMerge">
+        <div class="merge-source-box">
+          <span class="merge-source-label">Fournisseur à fusionner (sera supprimé)</span>
+          <div class="merge-source-info">
+            <strong>{{ mergeSourceItem.nom }}</strong>
+            <span class="badge badge-neutral tabular-nums">
+              {{ formatNumber(mergeSourceItem.ventes_count || 0) }}
+              {{ mergeSourceItem.ventes_count === 1 ? 'commande' : 'commandes' }}
+            </span>
+          </div>
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="merge-target-select" class="form-label">Fournisseur cible (à conserver) *</label>
+          <select
+            id="merge-target-select"
+            v-model="mergeTargetId"
+            name="target_id"
+            class="form-select"
+            required
+            :disabled="merging"
+          >
+            <option value="" disabled>Sélectionner un fournisseur cible...</option>
+            <option
+              v-for="target in mergeTargetOptions"
+              :key="target.id"
+              :value="target.id"
+            >
+              {{ target.nom }} ({{ target.ventes_count || 0 }}
+              {{ target.ventes_count === 1 ? 'commande' : 'commandes' }}{{ !target.is_active ? ' — Inactif' : '' }})
+            </option>
+          </select>
+        </div>
+
+        <div class="merge-notice-box">
           <AlertCircle :size="16" class="text-amber flex-shrink-0" />
           <span>
-            Attention : Ce fournisseur est rattaché à <strong>{{ deleteModalItem.ventes_count }} vente(s)</strong>.
-            La suppression sera refusée pour préserver l'historique comptable. Privilégiez plutôt sa désactivation.
+            Toutes les ventes et commandes rattachées à <strong>« {{ mergeSourceItem.nom }} »</strong>
+            seront transférées vers le fournisseur cible sélectionné. Le doublon sera ensuite supprimé définitivement.
           </span>
         </div>
 
-        <div class="modal-actions mt-4">
-          <button type="button" @click="deleteModalItem = null" class="btn btn-secondary">
-            Annuler
-          </button>
+        <div v-if="mergeError" class="error-banner" role="alert">
+          <AlertCircle :size="15" class="flex-shrink-0" />
+          <span>{{ mergeError }}</span>
+        </div>
+      </form>
+
+      <template #footer>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="merging"
+          @click="closeMergeModal"
+        >
+          Annuler
+        </button>
+        <button
+          type="submit"
+          form="merge-form"
+          class="btn btn-primary"
+          :disabled="merging || !mergeTargetId"
+        >
+          <RefreshCw v-if="merging" :size="14" class="spin-icon" />
+          <GitMerge v-else :size="14" />
+          <span>{{ merging ? 'Fusion en cours...' : 'Confirmer la fusion' }}</span>
+        </button>
+      </template>
+    </BaseModal>
+
+    <!-- ConfirmDialog: Delete Supplier -->
+    <ConfirmDialog
+      v-model="showDeleteConfirm"
+      title="Confirmer la suppression"
+      :message="deleteMessage"
+      confirm-text="Supprimer définitivement"
+      cancel-text="Annuler"
+      variant="danger"
+      :loading="deleting"
+      @confirm="executeDelete"
+      @cancel="deleteModalItem = null"
+    >
+      <div v-if="deleteModalItem?.ventes_count > 0" class="delete-warning-box">
+        <AlertCircle :size="16" class="text-amber flex-shrink-0" />
+        <div class="delete-warning-content">
+          <span>
+            Ce fournisseur est rattaché à
+            <strong>{{ formatNumber(deleteModalItem.ventes_count) }} vente(s)</strong>.
+            La suppression sera refusée pour préserver l'historique comptable. Privilégiez sa désactivation ou sa fusion.
+          </span>
           <button
             type="button"
-            @click="executeDelete"
-            class="btn btn-danger"
-            :disabled="deleting"
+            class="btn btn-secondary btn-xs btn-merge-shortcut"
+            :disabled="suppliers.length <= 1"
+            :title="
+              suppliers.length <= 1
+                ? 'Aucun autre fournisseur disponible pour la fusion'
+                : 'Fusionner vers un autre fournisseur'
+            "
+            @click="switchDeleteToMerge"
           >
-            <span v-if="deleting">Suppression...</span>
-            <span v-else>Supprimer définitivement</span>
+            <GitMerge :size="13" />
+            <span>Fusionner vers un autre fournisseur</span>
           </button>
         </div>
       </div>
-    </div>
+    </ConfirmDialog>
   </div>
 </template>
 
@@ -403,9 +550,9 @@ import {
   X,
   Edit3,
   Trash2,
+  GitMerge,
   CheckCircle2,
   AlertCircle,
-  AlertTriangle,
   RefreshCw,
   ShoppingCart,
   Award,
@@ -413,20 +560,25 @@ import {
   MessageSquare,
   ExternalLink,
   Copy,
-} from 'lucide-vue-next'
+  Crown,
+  Gamepad2,
+  Zap,
+  Shield,
+  Building,
+} from '@lucide/vue'
 import apiClient from '../api/client'
+import BaseModal from '../components/BaseModal.vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
+import { useToast } from '../composables/useToast'
+import { formatNumber, safeHttpUrl } from '../utils/formatters'
 
-// État local
+const toast = useToast()
+
 const suppliers = ref([])
 const loading = ref(false)
 const searchQuery = ref('')
-const statusFilter = ref('all') // 'all', 'active', 'inactive'
+const statusFilter = ref('all')
 
-const actionMessage = ref('')
-const errorMessage = ref('')
-let alertTimeout = null
-
-// Modal création / édition
 const showModal = ref(false)
 const isEditing = ref(false)
 const editingId = ref(null)
@@ -441,32 +593,45 @@ const form = ref({
   is_active: true,
 })
 
-// Modal suppression
+const showDeleteConfirm = ref(false)
 const deleteModalItem = ref(null)
 const deleting = ref(false)
 
-// Modèles rapides
+const showMergeModal = ref(false)
+const mergeSourceItem = ref(null)
+const mergeTargetId = ref('')
+const merging = ref(false)
+const mergeError = ref('')
+
 const presets = [
-  { nom: 'Kinguin', emoji: '👑', site_web: 'https://www.kinguin.net', contact: 'Support Kinguin', notes: 'Achat de clés numériques en instantané.' },
-  { nom: 'G2A', emoji: '🎮', site_web: 'https://www.g2a.com', contact: 'Marketplace G2A', notes: 'Garantie de clé valide, livraison immédiate.' },
-  { nom: 'Eneba', emoji: '⚡', site_web: 'https://www.eneba.com', contact: 'Support Eneba', notes: 'Clés globales / Europe.' },
-  { nom: 'Gamivo', emoji: '🛡️', site_web: 'https://www.gamivo.com', contact: 'Support Gamivo', notes: 'Bon prix sur packs Office & Windows.' },
-  { nom: 'Grossiste Local', emoji: '🏢', site_web: '', contact: 'WhatsApp / Tél', notes: 'Fournisseur partenaire direct en local.' },
+  { nom: 'Kinguin', icon: Crown, site_web: 'https://www.kinguin.net', contact: 'Support Kinguin', notes: 'Achat de clés numériques en instantané.' },
+  { nom: 'G2A', icon: Gamepad2, site_web: 'https://www.g2a.com', contact: 'Marketplace G2A', notes: 'Garantie de clé valide, livraison immédiate.' },
+  { nom: 'Eneba', icon: Zap, site_web: 'https://www.eneba.com', contact: 'Support Eneba', notes: 'Clés globales / Europe.' },
+  { nom: 'Gamivo', icon: Shield, site_web: 'https://www.gamivo.com', contact: 'Support Gamivo', notes: 'Bon prix sur packs Office & Windows.' },
+  { nom: 'Grossiste Local', icon: Building, site_web: '', contact: 'WhatsApp / Tél', notes: 'Fournisseur partenaire direct en local.' },
 ]
 
-// Calculs & KPI
 const activeCount = computed(() => suppliers.value.filter((s) => s.is_active).length)
 const inactiveCount = computed(() => suppliers.value.filter((s) => !s.is_active).length)
-
-const totalSalesCount = computed(() => {
-  return suppliers.value.reduce((acc, curr) => acc + (curr.ventes_count || 0), 0)
-})
+const totalSalesCount = computed(() =>
+  suppliers.value.reduce((acc, curr) => acc + (curr.ventes_count || 0), 0)
+)
 
 const topSupplierName = computed(() => {
   if (!suppliers.value.length) return 'Aucun'
   const sorted = [...suppliers.value].sort((a, b) => (b.ventes_count || 0) - (a.ventes_count || 0))
   if ((sorted[0].ventes_count || 0) === 0) return sorted[0].nom
-  return `${sorted[0].nom} (${sorted[0].ventes_count})`
+  return `${sorted[0].nom} (${formatNumber(sorted[0].ventes_count)})`
+})
+
+const mergeTargetOptions = computed(() => {
+  if (!mergeSourceItem.value) return []
+  return suppliers.value.filter((s) => s.id !== mergeSourceItem.value.id)
+})
+
+const deleteMessage = computed(() => {
+  if (!deleteModalItem.value) return ''
+  return `Êtes-vous certain de vouloir supprimer définitivement le fournisseur « ${deleteModalItem.value.nom} » ?`
 })
 
 const filteredSuppliers = computed(() => {
@@ -478,34 +643,35 @@ const filteredSuppliers = computed(() => {
     list = list.filter((s) => !s.is_active)
   }
 
-  if (searchQuery.value.trim()) {
-    const q = searchQuery.value.toLowerCase().trim()
-    list = list.filter((s) => {
-      return (
-        s.nom.toLowerCase().includes(q) ||
+  const q = searchQuery.value.toLowerCase().trim()
+  if (q) {
+    list = list.filter(
+      (s) =>
+        (s.nom || '').toLowerCase().includes(q) ||
         (s.contact && s.contact.toLowerCase().includes(q)) ||
         (s.site_web && s.site_web.toLowerCase().includes(q)) ||
         (s.notes && s.notes.toLowerCase().includes(q))
-      )
-    })
+    )
   }
 
   return list
 })
 
-// Fonctions API
 async function fetchSuppliers() {
   loading.value = true
-  errorMessage.value = ''
   try {
     const res = await apiClient.get('/ventes/fournisseurs/')
-    suppliers.value = res.data.results || res.data || []
+    suppliers.value = res.data?.results ?? res.data ?? []
   } catch (err) {
-    console.error('Erreur chargement fournisseurs:', err)
-    errorMessage.value = 'Impossible de charger la liste des fournisseurs.'
+    toast.error(err.response?.data?.error || 'Impossible de charger la liste des fournisseurs.')
   } finally {
     loading.value = false
   }
+}
+
+function resetFilters() {
+  searchQuery.value = ''
+  statusFilter.value = 'all'
 }
 
 function openCreateModal() {
@@ -548,17 +714,19 @@ async function submitForm() {
   try {
     if (isEditing.value) {
       await apiClient.put(`/ventes/fournisseurs/${editingId.value}/`, form.value)
-      flashMessage(`Fournisseur « ${form.value.nom} » mis à jour avec succès !`)
+      toast.success(`Fournisseur « ${form.value.nom} » mis à jour.`)
     } else {
       await apiClient.post('/ventes/fournisseurs/', form.value)
-      flashMessage(`Fournisseur « ${form.value.nom} » créé avec succès !`)
+      toast.success(`Fournisseur « ${form.value.nom} » créé.`)
     }
     showModal.value = false
     await fetchSuppliers()
   } catch (err) {
-    console.error('Erreur sauvegarde fournisseur:', err)
-    const backendMsg = err.response?.data?.nom?.[0] || err.response?.data?.error || 'Erreur lors de l\'enregistrement.'
-    flashError(backendMsg)
+    const backendMsg =
+      err.response?.data?.nom?.[0] ||
+      err.response?.data?.error ||
+      "Erreur lors de l'enregistrement du fournisseur."
+    toast.error(backendMsg)
   } finally {
     submitting.value = false
   }
@@ -569,12 +737,9 @@ async function toggleActive(item) {
   try {
     const res = await apiClient.post(`/ventes/fournisseurs/${item.id}/toggle-active/`)
     item.is_active = res.data.is_active
-    flashMessage(
-      `Fournisseur « ${item.nom} » ${item.is_active ? 'activé' : 'désactivé'} !`
-    )
+    toast.success(`Fournisseur « ${item.nom} » ${item.is_active ? 'activé' : 'désactivé'}.`)
   } catch (err) {
-    console.error('Erreur bascule statut:', err)
-    flashError('Erreur lors du changement de statut.')
+    toast.error(err.response?.data?.error || 'Erreur lors du changement de statut.')
   } finally {
     togglingId.value = null
   }
@@ -582,6 +747,53 @@ async function toggleActive(item) {
 
 function confirmDelete(item) {
   deleteModalItem.value = item
+  showDeleteConfirm.value = true
+}
+
+function openMergeModal(item) {
+  mergeSourceItem.value = item
+  mergeTargetId.value = ''
+  mergeError.value = ''
+  showMergeModal.value = true
+}
+
+function closeMergeModal() {
+  showMergeModal.value = false
+  mergeSourceItem.value = null
+  mergeTargetId.value = ''
+  mergeError.value = ''
+}
+
+function switchDeleteToMerge() {
+  if (!deleteModalItem.value || suppliers.value.length <= 1) return
+  const item = deleteModalItem.value
+  showDeleteConfirm.value = false
+  deleteModalItem.value = null
+  openMergeModal(item)
+}
+
+async function executeMerge() {
+  if (!mergeSourceItem.value || !mergeTargetId.value) return
+  merging.value = true
+  mergeError.value = ''
+
+  try {
+    const sourceName = mergeSourceItem.value.nom
+    const res = await apiClient.post(`/fournisseurs/${mergeSourceItem.value.id}/merge/`, {
+      target_id: Number(mergeTargetId.value),
+    })
+    const successMsg = res.data?.message || `Fournisseur « ${sourceName} » fusionné avec succès.`
+    closeMergeModal()
+    await fetchSuppliers()
+    toast.success(successMsg)
+  } catch (err) {
+    mergeError.value =
+      err.response?.data?.error ||
+      err.response?.data?.detail ||
+      'Impossible de fusionner ce fournisseur.'
+  } finally {
+    merging.value = false
+  }
 }
 
 async function executeDelete() {
@@ -591,47 +803,25 @@ async function executeDelete() {
 
   try {
     await apiClient.delete(`/ventes/fournisseurs/${item.id}/`)
-    flashMessage(`Fournisseur « ${item.nom} » supprimé avec succès.`)
+    toast.success(`Fournisseur « ${item.nom} » supprimé.`)
+    showDeleteConfirm.value = false
     deleteModalItem.value = null
     await fetchSuppliers()
   } catch (err) {
-    console.error('Erreur suppression:', err)
-    const backendErr = err.response?.data?.error || 'Impossible de supprimer ce fournisseur.'
-    flashError(backendErr)
+    toast.error(err.response?.data?.error || 'Impossible de supprimer ce fournisseur.')
   } finally {
     deleting.value = false
   }
 }
 
-// Helpers
-function flashMessage(msg) {
-  actionMessage.value = msg
-  if (alertTimeout) clearTimeout(alertTimeout)
-  alertTimeout = setTimeout(() => {
-    actionMessage.value = ''
-  }, 4000)
-}
-
-function flashError(msg) {
-  errorMessage.value = msg
-  if (alertTimeout) clearTimeout(alertTimeout)
-  alertTimeout = setTimeout(() => {
-    errorMessage.value = ''
-  }, 5000)
-}
-
-function copyText(val, successMsg) {
+async function copyText(val, successMsg) {
   if (!val) return
-  navigator.clipboard.writeText(val)
-  flashMessage(successMsg || 'Copié dans le presse-papier !')
-}
-
-function normalizeUrl(url) {
-  if (!url) return '#'
-  if (!/^https?:\/\//i.test(url)) {
-    return 'https://' + url
+  try {
+    await navigator.clipboard.writeText(val)
+    toast.success(successMsg || 'Copié dans le presse-papiers.')
+  } catch {
+    toast.error('Impossible de copier dans le presse-papiers.')
   }
-  return url
 }
 
 function cleanUrlDisplay(url) {
@@ -646,12 +836,12 @@ function getInitials(name) {
 
 function getAvatarClass(name) {
   const code = (name || '').charCodeAt(0) || 0
-  const variants = ['avatar-cyan', 'avatar-emerald', 'avatar-amber', 'avatar-purple', 'avatar-blue']
+  const variants = ['avatar-cyan', 'avatar-emerald', 'avatar-amber', 'avatar-violet', 'avatar-blue']
   return variants[code % variants.length]
 }
 
 function formatDate(iso) {
-  if (!iso) return ''
+  if (!iso) return '—'
   return new Date(iso).toLocaleDateString('fr-FR', {
     day: '2-digit',
     month: '2-digit',
@@ -668,281 +858,283 @@ onMounted(() => {
 .suppliers-view {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  max-width: 1300px;
-  margin: 0 auto;
+  gap: 1.25rem;
 }
 
-/* Header */
-.view-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
-.title-with-badge {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.title-with-badge h2 {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--text-main);
-  letter-spacing: -0.02em;
-}
-
-/* Notifications */
-.action-alert {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  background: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.25);
-  color: #10B981;
-  padding: 0.75rem 1rem;
-  border-radius: 10px;
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.error-alert {
-  background: rgba(244, 63, 94, 0.1);
-  border-color: rgba(244, 63, 94, 0.25);
-  color: #F43F5E;
-}
-
-.btn-clear-alert {
-  margin-left: auto;
-  background: transparent;
-  border: none;
-  color: inherit;
-  cursor: pointer;
-  opacity: 0.8;
-  display: flex;
-  align-items: center;
-}
-
-.btn-clear-alert:hover {
-  opacity: 1;
-}
-
-/* KPI Grid */
+/* KPI Strip */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
+}
+
+@media (max-width: 1024px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .kpi-card {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 1.15rem 1.25rem;
+  gap: 0.9rem;
+  padding: 0.95rem 1.15rem;
 }
 
 .kpi-icon-box {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  border: 1px solid transparent;
 }
 
 .kpi-icon-box.cyan {
-  background: rgba(6, 182, 212, 0.12);
-  color: #06B6D4;
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  border-color: var(--primary-border);
 }
 
 .kpi-icon-box.emerald {
-  background: rgba(16, 185, 129, 0.12);
-  color: #10B981;
+  background: var(--emerald-soft);
+  color: var(--emerald-text);
+  border-color: var(--emerald-border);
 }
 
 .kpi-icon-box.amber {
-  background: rgba(245, 158, 11, 0.12);
-  color: #F59E0B;
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  border-color: var(--amber-border);
 }
 
-.kpi-icon-box.purple {
-  background: rgba(168, 85, 247, 0.12);
-  color: #A855F7;
+.kpi-icon-box.violet {
+  background: rgba(139, 92, 246, 0.14);
+  color: #a78bfa;
+  border-color: rgba(139, 92, 246, 0.28);
+}
+
+.text-violet {
+  color: #a78bfa;
 }
 
 .kpi-body {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  gap: 0.1rem;
 }
 
 .kpi-label {
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
 }
 
 .kpi-value {
-  font-size: 1.4rem;
-  font-weight: 800;
+  font-size: 1.25rem;
+  font-weight: 700;
   color: var(--text-main);
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
-.font-truncate {
+.kpi-truncate {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Toolbar */
+/* Single-Row Toolbar */
 .toolbar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
-  padding: 0.85rem 1.25rem;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.8rem 1.1rem;
+}
+
+@media (max-width: 960px) {
+  .toolbar {
+    flex-wrap: wrap;
+  }
+  .search-box {
+    flex: 1 1 100%;
+    max-width: none;
+  }
 }
 
 .search-box {
-  display: flex;
-  align-items: center;
   position: relative;
   flex: 1;
-  min-width: 260px;
+  min-width: 220px;
+  max-width: 440px;
 }
 
 .search-icon {
   position: absolute;
   left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
   color: var(--text-muted);
   pointer-events: none;
 }
 
-.search-input {
-  padding-left: 2.4rem;
-  padding-right: 2rem;
+.form-input.search-input {
   width: 100%;
+  padding-left: 2.4rem;
+  padding-right: 2.2rem;
 }
 
 .btn-clear-search {
   position: absolute;
-  right: 0.75rem;
+  right: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: transparent;
   border: none;
+  border-radius: var(--radius-xs);
   color: var(--text-muted);
   cursor: pointer;
-  display: flex;
-  align-items: center;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
-.filter-pills {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+.btn-clear-search:hover {
+  color: var(--text-main);
+  background: var(--bg-surface-2);
 }
 
-.pill-btn {
-  background: var(--bg-hover);
-  border: 1px solid var(--border-color);
+.segmented-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.22rem;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.72rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: transparent;
   color: var(--text-secondary);
-  padding: 0.4rem 0.85rem;
-  border-radius: 8px;
-  font-size: 0.8rem;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
-.pill-btn:hover {
+.seg-btn:hover {
   color: var(--text-main);
-  border-color: rgba(255, 255, 255, 0.2);
 }
 
-.pill-btn.active {
-  background: var(--primary-color);
-  color: white;
-  border-color: var(--primary-color);
+.seg-btn.active {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary-hover);
+}
+
+.seg-count {
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+
+.toolbar-cta {
+  flex-shrink: 0;
 }
 
 /* Suppliers Grid */
 .suppliers-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 1rem;
 }
 
 .supplier-card {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 1.25rem;
-  border-radius: 14px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-surface);
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  gap: 0.9rem;
+  padding: 1.15rem;
 }
 
 .supplier-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(6, 182, 212, 0.4);
-  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.3);
+  border-color: var(--border-default);
 }
 
 .card-inactive {
-  opacity: 0.65;
-  filter: grayscale(0.2);
+  opacity: 0.68;
 }
 
-/* Card Header */
 .card-header-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 0.75rem;
-  margin-bottom: 1rem;
 }
 
 .supplier-brand {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.8rem;
+  min-width: 0;
 }
 
 .brand-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 800;
-  font-size: 1.05rem;
+  font-weight: 700;
+  font-size: 0.92rem;
   flex-shrink: 0;
+  border: 1px solid transparent;
 }
 
-.avatar-cyan { background: rgba(6, 182, 212, 0.15); color: #06B6D4; border: 1px solid rgba(6, 182, 212, 0.3); }
-.avatar-emerald { background: rgba(16, 185, 129, 0.15); color: #10B981; border: 1px solid rgba(16, 185, 129, 0.3); }
-.avatar-amber { background: rgba(245, 158, 11, 0.15); color: #F59E0B; border: 1px solid rgba(245, 158, 11, 0.3); }
-.avatar-purple { background: rgba(168, 85, 247, 0.15); color: #A855F7; border: 1px solid rgba(168, 85, 247, 0.3); }
-.avatar-blue { background: rgba(59, 130, 246, 0.15); color: #3B82F6; border: 1px solid rgba(59, 130, 246, 0.3); }
+.avatar-cyan { background: var(--primary-soft); color: var(--primary-hover); border-color: var(--primary-border); }
+.avatar-emerald { background: var(--emerald-soft); color: var(--emerald-text); border-color: var(--emerald-border); }
+.avatar-amber { background: var(--amber-soft); color: var(--amber-text); border-color: var(--amber-border); }
+.avatar-violet { background: rgba(139, 92, 246, 0.14); color: #a78bfa; border-color: rgba(139, 92, 246, 0.28); }
+.avatar-blue { background: rgba(59, 130, 246, 0.14); color: #60a5fa; border-color: rgba(59, 130, 246, 0.28); }
 
 .brand-text {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .supplier-name {
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text-main);
   margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .supplier-date {
@@ -950,36 +1142,52 @@ onMounted(() => {
   color: var(--text-muted);
 }
 
-/* Status Toggle */
+/* Status Toggle Pill */
 .status-toggle-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.35rem 0.65rem;
-  border-radius: 20px;
+  gap: 0.4rem;
+  padding: 0.24rem 0.62rem;
+  border-radius: var(--radius-full);
   border: 1px solid transparent;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.status-toggle-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .toggle-on {
-  background: rgba(16, 185, 129, 0.12);
-  color: #10B981;
-  border-color: rgba(16, 185, 129, 0.3);
+  background: var(--emerald-soft);
+  color: var(--emerald-text);
+  border-color: var(--emerald-border);
+}
+
+.toggle-on:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.2);
 }
 
 .toggle-off {
-  background: rgba(100, 116, 139, 0.15);
-  color: #94A3B8;
-  border-color: rgba(100, 116, 139, 0.3);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  border-color: var(--border-default);
+}
+
+.toggle-off:hover:not(:disabled) {
+  background: var(--bg-surface-3);
+  color: var(--text-main);
 }
 
 .toggle-indicator {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
   background: currentColor;
 }
 
@@ -987,44 +1195,45 @@ onMounted(() => {
 .supplier-body-box {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 10px;
-  padding: 0.85rem;
-  margin-bottom: 1rem;
+  gap: 0.6rem;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.8rem 0.85rem;
 }
 
 .info-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.82rem;
+  gap: 0.6rem;
+  font-size: 0.8rem;
 }
 
 .info-lbl {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   flex-shrink: 0;
 }
 
 .link-actions {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  overflow: hidden;
+  gap: 0.35rem;
+  min-width: 0;
 }
 
 .link-anchor {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  color: #06B6D4;
+  gap: 0.28rem;
+  color: var(--primary-hover);
   text-decoration: none;
   font-weight: 600;
   overflow: hidden;
@@ -1038,62 +1247,63 @@ onMounted(() => {
 
 .contact-val {
   color: var(--text-main);
-  font-weight: 600;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .btn-copy-mini {
-  background: rgba(255, 255, 255, 0.06);
-  border: none;
-  color: var(--text-muted);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
   width: 22px;
   height: 22px;
-  border-radius: 6px;
-  display: flex;
+  border-radius: var(--radius-xs);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.15s ease;
   flex-shrink: 0;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
 
 .btn-copy-mini:hover {
-  background: rgba(6, 182, 212, 0.2);
-  color: #06B6D4;
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary-hover);
 }
 
 .notes-box {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  border-top: 1px dashed rgba(255, 255, 255, 0.07);
-  padding-top: 0.5rem;
-  margin-top: 0.25rem;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 0.55rem;
 }
 
 .notes-lbl {
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
 }
 
 .notes-text {
   font-size: 0.78rem;
   color: var(--text-secondary);
-  line-height: 1.4;
+  line-height: 1.45;
   margin: 0;
   white-space: pre-wrap;
 }
 
 .empty-info-msg {
-  font-size: 0.75rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
   font-style: italic;
   text-align: center;
-  padding: 0.4rem 0;
+  padding: 0.35rem 0;
 }
 
 /* Card Footer */
@@ -1101,181 +1311,95 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .sales-counter {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  color: var(--text-muted);
+  gap: 0.35rem;
 }
 
-.sales-counter strong {
+.text-main {
   color: var(--text-main);
 }
 
 .card-actions {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.375rem;
 }
 
-.btn-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  background: transparent;
+.btn-merge:hover:not(:disabled) {
+  border-color: rgba(139, 92, 246, 0.45);
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.12);
 }
 
-.btn-danger-icon {
-  color: #F43F5E;
+.btn-danger-icon:hover:not(:disabled) {
+  background: var(--rose-soft);
+  border-color: var(--rose-border);
+  color: var(--rose-text);
 }
 
-.btn-danger-icon:hover {
-  background: rgba(244, 63, 94, 0.12);
-  border-color: rgba(244, 63, 94, 0.3);
-}
-
-/* Loading & Empty */
-.loading-state,
-.empty-state {
+/* Modal Forms */
+.modal-form {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 3rem 1.5rem;
-  text-align: center;
-  gap: 0.75rem;
+  gap: 0.95rem;
 }
 
-.spin-icon {
-  animation: spin 1s linear infinite;
+.mb-0 {
+  margin-bottom: 0;
 }
 
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* Modal Backdrops & Cards */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.75);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 1rem;
-}
-
-.modal-card {
-  width: 100%;
-  max-width: 520px;
-  background: #111827;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
-  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.6);
-  padding: 1.5rem;
-  max-height: 90vh;
-  overflow-y: auto;
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 1.25rem;
-}
-
-.modal-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.modal-icon-badge {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.modal-icon-badge.cyan { background: rgba(6, 182, 212, 0.15); color: #06B6D4; }
-.modal-icon-badge.amber { background: rgba(245, 158, 11, 0.15); color: #F59E0B; }
-
-.modal-title-wrap h3 {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: var(--text-main);
-  margin: 0;
-}
-
-.btn-close {
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 0.25rem;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-}
-
-.btn-close:hover {
-  color: var(--text-main);
-}
-
-.modal-body {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-/* Presets */
 .presets-group {
-  margin-bottom: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.75rem 0.85rem;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.presets-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
 }
 
 .presets-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.35rem;
+  gap: 0.375rem;
 }
 
 .preset-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--text-main);
-  padding: 0.3rem 0.65rem;
-  border-radius: 8px;
-  font-size: 0.75rem;
+  gap: 0.32rem;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  padding: 0.28rem 0.65rem;
+  border-radius: var(--radius-full);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--transition-fast);
 }
 
 .preset-chip:hover:not(:disabled) {
-  background: rgba(6, 182, 212, 0.15);
-  border-color: rgba(6, 182, 212, 0.3);
-  color: #06B6D4;
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary-hover);
 }
 
 .preset-chip:disabled {
@@ -1283,87 +1407,152 @@ onMounted(() => {
   cursor: not-allowed;
 }
 
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.form-label {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.form-hint {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-}
-
-/* Checkbox toggle */
-.active-toggle-group {
-  padding-top: 0.35rem;
-}
-
-.checkbox-container {
+.checkbox-card {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: 0.65rem;
+  padding: 0.75rem 0.85rem;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
-.checkbox-container input {
-  margin-top: 0.2rem;
+.checkbox-native {
+  width: 16px;
+  height: 16px;
+  margin-top: 0.15rem;
+  accent-color: var(--primary);
   cursor: pointer;
+  flex-shrink: 0;
 }
 
-.checkbox-label strong {
-  display: block;
-  font-size: 0.85rem;
+.checkbox-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.84rem;
   color: var(--text-main);
 }
 
-.modal-actions {
+/* Merge Modal */
+.merge-source-box {
   display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
+  flex-direction: column;
+  gap: 0.35rem;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.8rem 0.95rem;
 }
 
-/* Delete confirmation card */
-.delete-confirm-card {
-  max-width: 440px;
-  text-align: center;
+.merge-source-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
-.delete-icon-box {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: rgba(244, 63, 94, 0.12);
+.merge-source-info {
   display: flex;
   align-items: center;
-  justify-content: center;
-  margin: 0 auto 1rem auto;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--text-main);
+  font-size: 0.92rem;
 }
 
+.merge-notice-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  color: var(--amber-text);
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--rose-soft);
+  border: 1px solid var(--rose-border);
+  color: var(--rose-text);
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+}
+
+/* Delete Warning inside ConfirmDialog */
 .delete-warning-box {
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.25);
-  color: #F59E0B;
-  padding: 0.75rem;
-  border-radius: 8px;
-  font-size: 0.78rem;
-  text-align: left;
-  margin-top: 1rem;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  color: var(--amber-text);
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 
-@media (max-width: 768px) {
-  .suppliers-grid {
-    grid-template-columns: 1fr;
-  }
+.delete-warning-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.btn-merge-shortcut {
+  align-self: flex-start;
+  border-color: rgba(139, 92, 246, 0.45);
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.12);
+}
+
+.btn-merge-shortcut:hover:not(:disabled) {
+  background: rgba(139, 92, 246, 0.22);
+  border-color: rgba(139, 92, 246, 0.65);
+  color: #ede9fe;
+}
+
+/* Empty State */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 3rem 1.5rem;
+  gap: 0.5rem;
+}
+
+.empty-icon-wrap {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.35rem;
+}
+
+.empty-state h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.empty-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
 }
 </style>

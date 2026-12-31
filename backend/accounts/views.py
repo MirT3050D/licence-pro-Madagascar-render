@@ -5,6 +5,7 @@ from rest_framework.decorators import action
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.db.models import Sum, F
+from clients.models import Client
 from .models import Role, Utilisateur
 from .serializers import (
     RoleSerializer,
@@ -105,6 +106,8 @@ class UtilisateurViewSet(viewsets.ModelViewSet):
         is_active = self.request.query_params.get('is_active')
         if is_active is not None and is_active != '':
             qs = qs.filter(is_active=is_active.lower() in ('true', '1'))
+        if not self._check_admin(self.request.user):
+            qs = qs.filter(id=self.request.user.id)
         return qs.order_by('-created_at')
 
     def create(self, request, *args, **kwargs):
@@ -277,7 +280,7 @@ class ProfileView(APIView):
                 'total': v.total,
                 'methode_paiement': v.methode_paiement.label
             }
-            for v in ventes.order_by('-date')[:5]
+            for v in ventes.order_by('-date')[:10]
         ]
 
         return Response({
@@ -285,7 +288,62 @@ class ProfileView(APIView):
             'statistiques': {
                 'points': points,
                 'total_ventes': total_ventes_count,
-                'chiffre_affaires': total_ca
+                'chiffre_affaires': total_ca,
+                'total_clients': Client.objects.count(),
             },
             'ventes_recentes': recent_sales
         })
+
+    def patch(self, request):
+        user = request.user
+        data = request.data
+
+        if 'nom' in data:
+            nom = str(data.get('nom') or '').strip()
+            if not nom:
+                return Response({'error': "Le nom ne peut pas être vide."}, status=status.HTTP_400_BAD_REQUEST)
+            user.nom = nom
+
+        if 'prenom' in data:
+            prenom = str(data.get('prenom') or '').strip()
+            if not prenom:
+                return Response({'error': "Le prénom ne peut pas être vide."}, status=status.HTTP_400_BAD_REQUEST)
+            user.prenom = prenom
+
+        if 'numero' in data:
+            raw_numero = data.get('numero')
+            user.numero = '' if raw_numero is None else str(raw_numero).strip()
+
+        if 'email' in data:
+            email = str(data.get('email') or '').strip().lower()
+            if not email:
+                return Response({'error': "L'adresse email ne peut pas être vide."}, status=status.HTTP_400_BAD_REQUEST)
+            if Utilisateur.objects.filter(email__iexact=email).exclude(pk=user.pk).exists():
+                return Response(
+                    {'error': f"Un utilisateur avec l'adresse '{email}' existe déjà."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            user.email = email
+
+        raw_new_password = data.get('new_password')
+        if raw_new_password is not None and str(raw_new_password).strip() != '':
+            new_password = str(raw_new_password)
+            old_password = data.get('old_password')
+            if not old_password or not user.check_password(str(old_password)):
+                return Response(
+                    {'error': "L'ancien mot de passe est requis et doit être correct."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            if len(new_password) < 6:
+                return Response(
+                    {'error': "Le nouveau mot de passe doit comporter au moins 6 caractères."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            user.set_password(new_password)
+
+        user.save()
+        return Response({
+            'status': 'success',
+            'message': 'Profil mis à jour avec succès.',
+            'user': UtilisateurSerializer(user).data
+        }, status=status.HTTP_200_OK)

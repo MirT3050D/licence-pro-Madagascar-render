@@ -1,118 +1,139 @@
 <template>
   <div class="provenances-view">
-    <!-- Header with Stats & Actions -->
-    <div class="view-header">
-      <div class="header-info">
-        <div class="title-with-badge">
-          <h2>Canaux de Provenance</h2>
-          <span class="badge badge-primary">{{ provenances.length }} canaux</span>
-        </div>
-        <p class="text-sm text-muted">
-          Gérez les canaux d'acquisition et sources de vos clients (Facebook, WhatsApp, TikTok, Bouche à oreille, Site Web...).
-        </p>
-      </div>
-
-      <div class="header-actions">
-        <button @click="openCreateModal" class="btn btn-primary">
-          <Plus :size="18" />
-          <span>Nouveau Canal</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Alert notification -->
-    <div v-if="actionMessage" class="action-alert animate-fade">
-      <CheckCircle2 :size="18" class="text-emerald flex-shrink-0" />
-      <span>{{ actionMessage }}</span>
-      <button @click="actionMessage = ''" class="btn-clear-alert"><X :size="14" /></button>
-    </div>
-
-    <!-- KPI Summary Cards -->
+    <!-- KPI Summary Strip -->
     <div class="kpi-grid">
       <div class="card kpi-card">
         <div class="kpi-icon-box cyan">
-          <Share2 :size="22" />
+          <Share2 :size="18" />
         </div>
         <div class="kpi-body">
-          <span class="kpi-label">TOTAL CANAUX</span>
-          <span class="kpi-value">{{ provenances.length }}</span>
+          <span class="kpi-label">Total canaux</span>
+          <span class="kpi-value tabular-nums">{{ formatNumber(provenances.length) }}</span>
         </div>
       </div>
 
       <div class="card kpi-card">
         <div class="kpi-icon-box emerald">
-          <Users :size="22" />
+          <Users :size="18" />
         </div>
         <div class="kpi-body">
-          <span class="kpi-label">CLIENTS ATTRIBUÉS</span>
-          <span class="kpi-value text-emerald">{{ totalClientsAssigned }}</span>
+          <span class="kpi-label">Clients attribués</span>
+          <span class="kpi-value text-emerald tabular-nums">{{ formatNumber(totalClientsAssigned) }}</span>
         </div>
       </div>
 
       <div class="card kpi-card">
         <div class="kpi-icon-box amber">
-          <Award :size="22" />
+          <Award :size="18" />
         </div>
         <div class="kpi-body">
-          <span class="kpi-label">MEILLEUR CANAL</span>
-          <span class="kpi-value text-amber font-truncate" :title="topChannelName">
+          <span class="kpi-label">Meilleur canal</span>
+          <span class="kpi-value text-amber kpi-truncate" :title="topChannelName">
             {{ topChannelName }}
           </span>
         </div>
       </div>
     </div>
 
-    <!-- Toolbar & Search -->
-    <div class="toolbar card">
-      <div class="search-box">
-        <Search :size="18" class="search-icon" />
-        <input
-          v-model="searchQuery"
-          type="text"
-          class="form-input search-input"
-          placeholder="Rechercher un canal (ex: Facebook, WhatsApp, TikTok)..."
-        />
-        <button v-if="searchQuery" @click="searchQuery = ''" class="btn-clear-search">
-          <X :size="14" />
+    <!-- Single-Row Toolbar + Quick Suggestions -->
+    <div class="card toolbar">
+      <div class="toolbar-row">
+        <div class="search-box">
+          <Search :size="16" class="search-icon" />
+          <input
+            id="prov-search"
+            v-model="searchQuery"
+            name="prov-search"
+            type="text"
+            class="form-input search-input"
+            placeholder="Rechercher un canal (Facebook, WhatsApp, TikTok)..."
+            aria-label="Rechercher un canal de provenance"
+          />
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="btn-clear-search"
+            aria-label="Effacer la recherche"
+            @click="searchQuery = ''"
+          >
+            <X :size="14" />
+          </button>
+        </div>
+
+        <button type="button" class="btn btn-primary" @click="openCreateModal">
+          <Plus :size="16" />
+          <span>Nouveau Canal</span>
         </button>
       </div>
 
       <div class="quick-tags">
-        <span class="text-xs text-muted">Suggestions rapides :</span>
+        <span class="quick-tags-label">Suggestions rapides :</span>
         <div class="tag-chips">
           <button
             v-for="sugg in quickSuggestions"
             :key="sugg"
-            @click="quickAddSuggestion(sugg)"
+            type="button"
             class="chip-btn"
-            :disabled="provenances.some(p => p.label.toLowerCase() === sugg.toLowerCase())"
-            :title="provenances.some(p => p.label.toLowerCase() === sugg.toLowerCase()) ? 'Déjà ajouté' : 'Ajouter ' + sugg"
+            :disabled="isChannelExisting(sugg) || quickAddingLabel === sugg"
+            :title="isChannelExisting(sugg) ? 'Déjà ajouté' : 'Ajouter ' + sugg"
+            @click="quickAddSuggestion(sugg)"
           >
-            + {{ sugg }}
+            <Plus :size="11" />
+            <span>{{ sugg }}</span>
           </button>
         </div>
       </div>
     </div>
 
-    <!-- Loading State -->
-    <div v-if="loading" class="loading-state">
-      <RefreshCw :size="32" class="spin-icon text-primary" />
-      <span>Chargement des canaux de provenance...</span>
+    <!-- Skeleton Loading State -->
+    <div v-if="loading" class="cards-grid" aria-busy="true" aria-label="Chargement des canaux">
+      <div v-for="n in 6" :key="n" class="card prov-card">
+        <div class="prov-card-header">
+          <span class="skeleton-bar" style="width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;"></span>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 0.45rem;">
+            <span class="skeleton-bar" style="width: 60%; height: 14px;"></span>
+            <span class="skeleton-bar" style="width: 35%; height: 11px;"></span>
+          </div>
+        </div>
+        <div class="prov-stats">
+          <span class="skeleton-bar" style="width: 100%; height: 12px;"></span>
+          <span class="skeleton-bar" style="width: 100%; height: 4px; border-radius: 9999px;"></span>
+          <span class="skeleton-bar" style="width: 48%; height: 10px;"></span>
+        </div>
+        <div class="prov-card-actions">
+          <span class="skeleton-bar" style="width: 88px; height: 28px; border-radius: 8px;"></span>
+          <span class="skeleton-bar" style="width: 30px; height: 30px; border-radius: 6px;"></span>
+        </div>
+      </div>
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="filteredProvenances.length === 0" class="empty-state card">
+    <div v-else-if="filteredProvenances.length === 0" class="card empty-state">
       <div class="empty-icon-wrap">
-        <Compass :size="48" class="text-muted" />
+        <Compass :size="28" class="text-muted" />
       </div>
       <h3>Aucun canal de provenance trouvé</h3>
-      <p class="text-muted text-sm">
-        {{ searchQuery ? "Aucun canal ne correspond à votre recherche." : "Commencez par ajouter votre premier canal d'acquisition client." }}
+      <p class="text-secondary text-sm">
+        {{
+          searchQuery
+            ? 'Aucun canal ne correspond à votre recherche.'
+            : "Commencez par ajouter votre premier canal d'acquisition client."
+        }}
       </p>
-      <button @click="openCreateModal" class="btn btn-primary mt-3">
-        <Plus :size="16" />
-        <span>Créer un canal</span>
-      </button>
+      <div class="empty-actions">
+        <button
+          v-if="searchQuery"
+          type="button"
+          class="btn btn-secondary btn-sm"
+          @click="searchQuery = ''"
+        >
+          Réinitialiser la recherche
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" @click="openCreateModal">
+          <Plus :size="15" />
+          <span>Créer un canal</span>
+        </button>
+      </div>
     </div>
 
     <!-- Provenance Cards Grid -->
@@ -123,19 +144,26 @@
         class="card prov-card animate-fade"
       >
         <div class="prov-card-header">
-          <div class="prov-badge-icon" :style="{ background: getChannelColor(prov.label).bg, color: getChannelColor(prov.label).text }">
-            <component :is="getChannelIcon(prov.label)" :size="20" />
+          <div
+            class="prov-badge-icon"
+            :style="{
+              background: getChannelColor(prov.label).bg,
+              color: getChannelColor(prov.label).text,
+              borderColor: getChannelColor(prov.label).border
+            }"
+          >
+            <component :is="getChannelIcon(prov.label)" :size="18" />
           </div>
           <div class="prov-meta">
-            <h3 class="prov-title">{{ prov.label }}</h3>
-            <span class="text-xs text-muted">ID canal: #{{ prov.id }}</span>
+            <h3 class="prov-title" :title="prov.label">{{ prov.label }}</h3>
+            <span class="prov-id tabular-nums">ID #{{ prov.id }}</span>
           </div>
         </div>
 
         <div class="prov-stats">
           <div class="stat-row">
             <span class="stat-title">Clients rattachés</span>
-            <span class="stat-num font-mono">{{ prov.clients_count || 0 }}</span>
+            <span class="stat-num tabular-nums">{{ formatNumber(prov.clients_count || 0) }}</span>
           </div>
           <div class="progress-track">
             <div
@@ -146,129 +174,127 @@
               }"
             ></div>
           </div>
-          <div class="stat-footer-text">
-            <span>{{ getPercentage(prov.clients_count) }}% du portefeuille client</span>
+          <div class="stat-footer-text tabular-nums">
+            {{ getPercentage(prov.clients_count) }}% du portefeuille client
           </div>
         </div>
 
         <div class="prov-card-actions">
-          <button @click="openEditModal(prov)" class="btn btn-secondary btn-sm" title="Modifier le libellé">
-            <Edit2 :size="14" />
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            title="Modifier le libellé"
+            @click="openEditModal(prov)"
+          >
+            <Edit2 :size="13" />
             <span>Modifier</span>
           </button>
-          <button @click="openDeleteModal(prov)" class="btn-icon btn-danger-icon" title="Supprimer ce canal">
-            <Trash2 :size="16" />
+          <button
+            type="button"
+            class="btn-icon btn-danger-icon"
+            title="Supprimer ce canal"
+            :aria-label="`Supprimer ${prov.label}`"
+            @click="openDeleteModal(prov)"
+          >
+            <Trash2 :size="14" />
           </button>
         </div>
       </div>
     </div>
 
-    <!-- MODAL: Créer / Modifier une provenance -->
-    <div v-if="showModal" class="modal-backdrop">
-      <div class="modal-card card animate-scale">
-        <div class="modal-header">
-          <div class="modal-title-wrap">
-            <component :is="isEditing ? Edit2 : PlusCircle" :size="22" class="text-primary" />
-            <h3>{{ isEditing ? 'Modifier le canal' : 'Nouveau canal de provenance' }}</h3>
-          </div>
-          <button @click="closeModal" class="btn-close"><X :size="20" /></button>
+    <!-- Modal: Create / Edit Provenance -->
+    <BaseModal
+      v-model="showModal"
+      :title="isEditing ? 'Modifier le canal' : 'Nouveau canal de provenance'"
+      :subtitle="
+        isEditing
+          ? 'Mettez à jour le libellé de ce canal d\'acquisition.'
+          : 'Ajoutez une source d\'acquisition pour suivre vos clients.'
+      "
+      size="sm"
+      :persistent="submitting"
+      @close="resetFormError"
+    >
+      <form id="prov-form" class="modal-form" @submit.prevent="saveProvenance">
+        <div v-if="formError" class="error-banner" role="alert">
+          <AlertCircle :size="15" class="flex-shrink-0" />
+          <span>{{ formError }}</span>
         </div>
 
-        <form @submit.prevent="saveProvenance" class="modal-body">
-          <div v-if="formError" class="error-banner">
-            <AlertCircle :size="16" />
-            <span>{{ formError }}</span>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Nom du canal d'acquisition *</label>
-            <input
-              v-model="form.label"
-              type="text"
-              class="form-input"
-              placeholder="Ex: Facebook, WhatsApp, TikTok, Site Web..."
-              required
-              autofocus
-            />
-            <span class="form-hint">Ce nom apparaîtra dans les fiches clients et les rapports de ventes.</span>
-          </div>
-
-          <!-- Quick pick suggestions -->
-          <div class="form-group">
-            <label class="form-label text-xs text-muted">Ou choisissez parmi les modèles courants :</label>
-            <div class="chip-container">
-              <button
-                v-for="sugg in quickSuggestions"
-                :key="sugg"
-                type="button"
-                @click="form.label = sugg"
-                class="chip-select"
-                :class="{ active: form.label === sugg }"
-              >
-                {{ sugg }}
-              </button>
-            </div>
-          </div>
-
-          <div class="modal-actions">
-            <button type="button" @click="closeModal" class="btn btn-secondary">
-              Annuler
-            </button>
-            <button type="submit" class="btn btn-primary" :disabled="submitting || !form.label.trim()">
-              <RefreshCw v-if="submitting" :size="16" class="spin-icon" />
-              <span>{{ isEditing ? 'Enregistrer les modifications' : 'Créer le canal' }}</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- MODAL: Confirmation de suppression -->
-    <div v-if="showDeleteConfirm" class="modal-backdrop">
-      <div class="modal-card card animate-scale danger-modal">
-        <div class="modal-header danger-header">
-          <div class="modal-title-wrap">
-            <AlertTriangle :size="24" class="text-rose" />
-            <h3>Supprimer le canal ?</h3>
-          </div>
-          <button @click="showDeleteConfirm = false" class="btn-close"><X :size="20" /></button>
+        <div class="form-group mb-0">
+          <label for="prov-label" class="form-label">Nom du canal d'acquisition *</label>
+          <input
+            id="prov-label"
+            v-model="form.label"
+            name="label"
+            type="text"
+            class="form-input"
+            placeholder="Ex: Facebook, WhatsApp, TikTok, Site Web..."
+            required
+            :disabled="submitting"
+          />
+          <span class="form-hint">Ce nom apparaîtra dans les fiches clients et les rapports de ventes.</span>
         </div>
 
-        <div class="modal-body">
-          <p>
-            Êtes-vous sûr de vouloir supprimer le canal <strong>« {{ itemToDelete?.label }} »</strong> ?
-          </p>
-
-          <div v-if="itemToDelete?.clients_count > 0" class="warning-box mt-3">
-            <AlertCircle :size="18" class="text-amber flex-shrink-0" />
-            <div>
-              <strong>Attention :</strong> {{ itemToDelete.clients_count }} client(s) utilisent actuellement cette provenance.
-              Leur provenance sera réinitialisée à <em>Non renseignée</em>.
-            </div>
-          </div>
-
-          <div v-if="deleteError" class="error-banner mt-3">
-            <AlertCircle :size="16" />
-            <span>{{ deleteError }}</span>
-          </div>
-
-          <div class="modal-actions mt-4">
-            <button type="button" @click="showDeleteConfirm = false" class="btn btn-secondary">
-              Annuler
-            </button>
+        <div class="form-group mb-0">
+          <span class="form-label-subtle">Modèles courants</span>
+          <div class="chip-container">
             <button
+              v-for="sugg in quickSuggestions"
+              :key="sugg"
               type="button"
-              @click="confirmDelete(true)"
-              class="btn btn-danger"
-              :disabled="deleting"
+              class="chip-select"
+              :class="{ active: form.label === sugg }"
+              :disabled="submitting"
+              @click="form.label = sugg"
             >
-              <RefreshCw v-if="deleting" :size="16" class="spin-icon" />
-              <span>Confirmer la suppression</span>
+              {{ sugg }}
             </button>
           </div>
         </div>
+      </form>
+
+      <template #footer>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="submitting"
+          @click="closeModal"
+        >
+          Annuler
+        </button>
+        <button
+          type="submit"
+          form="prov-form"
+          class="btn btn-primary"
+          :disabled="submitting || !form.label.trim()"
+        >
+          <RefreshCw v-if="submitting" :size="14" class="spin-icon" />
+          <span>{{ isEditing ? 'Enregistrer' : 'Créer le canal' }}</span>
+        </button>
+      </template>
+    </BaseModal>
+
+    <!-- ConfirmDialog: Delete Provenance -->
+    <ConfirmDialog
+      v-model="showDeleteConfirm"
+      title="Supprimer le canal ?"
+      :message="deleteMessage"
+      confirm-text="Confirmer la suppression"
+      cancel-text="Annuler"
+      variant="danger"
+      :loading="deleting"
+      @confirm="confirmDelete(true)"
+      @cancel="itemToDelete = null"
+    >
+      <div v-if="itemToDelete?.clients_count > 0" class="warning-box">
+        <AlertCircle :size="16" class="text-amber flex-shrink-0" />
+        <span>
+          <strong>{{ formatNumber(itemToDelete.clients_count) }} client(s)</strong> utilisent actuellement ce canal.
+          Leur provenance sera réinitialisée à <em>Non renseignée</em>.
+        </span>
       </div>
-    </div>
+    </ConfirmDialog>
   </div>
 </template>
 
@@ -280,28 +306,31 @@ import {
   Award,
   Search,
   Plus,
-  PlusCircle,
   Edit2,
   Trash2,
   X,
   RefreshCw,
-  CheckCircle2,
   AlertCircle,
-  AlertTriangle,
   Compass,
   Globe,
   MessageCircle,
   PhoneCall,
   UserCheck,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import apiClient from '../api/client'
+import BaseModal from '../components/BaseModal.vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
+import { useToast } from '../composables/useToast'
+import { formatNumber } from '../utils/formatters'
+
+const toast = useToast()
 
 const provenances = ref([])
 const loading = ref(true)
 const submitting = ref(false)
 const deleting = ref(false)
+const quickAddingLabel = ref('')
 const searchQuery = ref('')
-const actionMessage = ref('')
 
 const showModal = ref(false)
 const isEditing = ref(false)
@@ -310,7 +339,6 @@ const formError = ref('')
 
 const showDeleteConfirm = ref(false)
 const itemToDelete = ref(null)
-const deleteError = ref('')
 
 const quickSuggestions = [
   'Facebook',
@@ -325,22 +353,31 @@ const quickSuggestions = [
   'Recommandation client',
 ]
 
-const totalClientsAssigned = computed(() => {
-  return provenances.value.reduce((acc, p) => acc + (p.clients_count || 0), 0)
-})
+const totalClientsAssigned = computed(() =>
+  provenances.value.reduce((acc, p) => acc + (p.clients_count || 0), 0)
+)
 
 const topChannelName = computed(() => {
-  if (!provenances.value.length) return 'Aucun canal'
+  if (!provenances.value.length) return 'Aucun'
   const sorted = [...provenances.value].sort((a, b) => (b.clients_count || 0) - (a.clients_count || 0))
   if (!sorted[0].clients_count) return sorted[0].label
-  return `${sorted[0].label} (${sorted[0].clients_count})`
+  return `${sorted[0].label} (${formatNumber(sorted[0].clients_count)})`
 })
 
 const filteredProvenances = computed(() => {
-  if (!searchQuery.value.trim()) return provenances.value
   const q = searchQuery.value.toLowerCase().trim()
-  return provenances.value.filter(p => p.label.toLowerCase().includes(q))
+  if (!q) return provenances.value
+  return provenances.value.filter((p) => (p.label || '').toLowerCase().includes(q))
 })
+
+const deleteMessage = computed(() => {
+  if (!itemToDelete.value) return ''
+  return `Êtes-vous sûr de vouloir supprimer définitivement le canal « ${itemToDelete.value.label} » ?`
+})
+
+function isChannelExisting(label) {
+  return provenances.value.some((p) => (p.label || '').toLowerCase() === label.toLowerCase())
+}
 
 function getPercentage(count) {
   if (!totalClientsAssigned.value || !count) return 0
@@ -349,14 +386,14 @@ function getPercentage(count) {
 
 function getChannelColor(label) {
   const l = (label || '').toLowerCase()
-  if (l.includes('facebook')) return { bg: 'rgba(24, 119, 242, 0.18)', text: '#1877f2' }
-  if (l.includes('whatsapp')) return { bg: 'rgba(37, 211, 102, 0.18)', text: '#25d366' }
-  if (l.includes('tiktok')) return { bg: 'rgba(254, 44, 85, 0.18)', text: '#fe2c55' }
-  if (l.includes('insta')) return { bg: 'rgba(225, 48, 108, 0.18)', text: '#e1306c' }
-  if (l.includes('linkedin')) return { bg: 'rgba(10, 102, 194, 0.18)', text: '#0a66c2' }
-  if (l.includes('site') || l.includes('web')) return { bg: 'rgba(0, 210, 255, 0.18)', text: '#00d2ff' }
-  if (l.includes('bouche') || l.includes('recommandation')) return { bg: 'rgba(245, 158, 11, 0.18)', text: '#f59e0b' }
-  return { bg: 'rgba(139, 92, 246, 0.18)', text: '#8b5cf6' }
+  if (l.includes('facebook')) return { bg: 'rgba(59, 130, 246, 0.14)', text: '#60a5fa', border: 'rgba(59, 130, 246, 0.28)' }
+  if (l.includes('whatsapp')) return { bg: 'rgba(16, 185, 129, 0.14)', text: '#34d399', border: 'rgba(16, 185, 129, 0.28)' }
+  if (l.includes('tiktok')) return { bg: 'rgba(244, 63, 94, 0.14)', text: '#fb7185', border: 'rgba(244, 63, 94, 0.28)' }
+  if (l.includes('insta')) return { bg: 'rgba(236, 72, 153, 0.14)', text: '#f472b6', border: 'rgba(236, 72, 153, 0.28)' }
+  if (l.includes('linkedin')) return { bg: 'rgba(14, 165, 233, 0.14)', text: '#38bdf8', border: 'rgba(14, 165, 233, 0.28)' }
+  if (l.includes('site') || l.includes('web')) return { bg: 'rgba(14, 165, 233, 0.14)', text: '#38bdf8', border: 'rgba(14, 165, 233, 0.28)' }
+  if (l.includes('bouche') || l.includes('recommandation')) return { bg: 'rgba(245, 158, 11, 0.14)', text: '#fbbf24', border: 'rgba(245, 158, 11, 0.28)' }
+  return { bg: 'rgba(139, 92, 246, 0.14)', text: '#a78bfa', border: 'rgba(139, 92, 246, 0.28)' }
 }
 
 function getChannelIcon(label) {
@@ -372,9 +409,9 @@ async function fetchProvenances() {
   loading.value = true
   try {
     const res = await apiClient.get('/clients/provenances/')
-    provenances.value = res.data
+    provenances.value = res.data?.results ?? res.data ?? []
   } catch (err) {
-    console.error('Erreur chargement provenances:', err)
+    toast.error(err.response?.data?.error || 'Impossible de charger les canaux de provenance.')
   } finally {
     loading.value = false
   }
@@ -394,6 +431,10 @@ function openEditModal(prov) {
   showModal.value = true
 }
 
+function resetFormError() {
+  formError.value = ''
+}
+
 function closeModal() {
   showModal.value = false
   formError.value = ''
@@ -409,53 +450,57 @@ async function saveProvenance() {
   try {
     if (isEditing.value) {
       await apiClient.put(`/clients/provenances/${form.value.id}/`, { label })
-      actionMessage.value = `Canal « ${label} » mis à jour avec succès.`
+      toast.success(`Canal « ${label} » mis à jour.`)
     } else {
       await apiClient.post('/clients/provenances/', { label })
-      actionMessage.value = `Nouveau canal « ${label} » ajouté avec succès.`
+      toast.success(`Canal « ${label} » ajouté.`)
     }
     closeModal()
     await fetchProvenances()
-    setTimeout(() => { actionMessage.value = '' }, 4000)
   } catch (err) {
-    formError.value = err.response?.data?.label?.[0] || err.response?.data?.error || 'Erreur lors de l’enregistrement.'
+    const msg =
+      err.response?.data?.label?.[0] ||
+      err.response?.data?.error ||
+      "Erreur lors de l'enregistrement."
+    formError.value = msg
   } finally {
     submitting.value = false
   }
 }
 
 async function quickAddSuggestion(sugg) {
-  if (provenances.value.some(p => p.label.toLowerCase() === sugg.toLowerCase())) return
+  if (isChannelExisting(sugg) || quickAddingLabel.value) return
+  quickAddingLabel.value = sugg
   try {
     await apiClient.post('/clients/provenances/', { label: sugg })
-    actionMessage.value = `Canal « ${sugg} » ajouté avec succès.`
+    toast.success(`Canal « ${sugg} » ajouté.`)
     await fetchProvenances()
-    setTimeout(() => { actionMessage.value = '' }, 4000)
   } catch (err) {
-    console.error('Erreur ajout suggestion:', err)
+    toast.error(err.response?.data?.label?.[0] || err.response?.data?.error || `Impossible d'ajouter « ${sugg} ».`)
+  } finally {
+    quickAddingLabel.value = ''
   }
 }
 
 function openDeleteModal(prov) {
   itemToDelete.value = prov
-  deleteError.value = ''
   showDeleteConfirm.value = true
 }
 
 async function confirmDelete(force = false) {
   if (!itemToDelete.value) return
+  const target = itemToDelete.value
   deleting.value = true
-  deleteError.value = ''
 
   try {
-    const url = `/clients/provenances/${itemToDelete.value.id}/${force ? '?force=true' : ''}`
+    const url = `/clients/provenances/${target.id}/${force ? '?force=true' : ''}`
     await apiClient.delete(url)
-    actionMessage.value = `Canal « ${itemToDelete.value.label} » supprimé.`
+    toast.success(`Canal « ${target.label} » supprimé.`)
     showDeleteConfirm.value = false
+    itemToDelete.value = null
     await fetchProvenances()
-    setTimeout(() => { actionMessage.value = '' }, 4000)
   } catch (err) {
-    deleteError.value = err.response?.data?.error || 'Erreur lors de la suppression.'
+    toast.error(err.response?.data?.error || 'Erreur lors de la suppression du canal.')
   } finally {
     deleting.value = false
   }
@@ -470,118 +515,81 @@ onMounted(() => {
 .provenances-view {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 
-.view-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
+/* KPI Strip */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
 }
 
-.title-with-badge {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.title-with-badge h2 {
-  font-size: 1.6rem;
-  margin: 0;
-}
-
-.badge-primary {
-  background: rgba(0, 210, 255, 0.15);
-  color: var(--primary);
-  border: 1px solid rgba(0, 210, 255, 0.3);
-  padding: 0.25rem 0.65rem;
-  border-radius: 9999px;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.action-alert {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  color: #34d399;
-  padding: 0.85rem 1.25rem;
-  border-radius: var(--radius-md);
-  font-size: 0.9rem;
-}
-
-.btn-clear-alert {
-  margin-left: auto;
-  background: none;
-  border: none;
-  color: currentColor;
-  cursor: pointer;
-  opacity: 0.7;
-}
-.btn-clear-alert:hover { opacity: 1; }
-
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 1.25rem;
+@media (max-width: 760px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .kpi-card {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
-  padding: 1.25rem 1.5rem;
+  gap: 0.9rem;
+  padding: 0.95rem 1.15rem;
 }
 
 .kpi-icon-box {
-  width: 50px;
-  height: 50px;
-  border-radius: 14px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  border: 1px solid transparent;
 }
 
 .kpi-icon-box.cyan {
-  background: rgba(0, 210, 255, 0.14);
-  color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  border-color: var(--primary-border);
 }
 
 .kpi-icon-box.emerald {
-  background: rgba(16, 185, 129, 0.14);
-  color: var(--emerald);
+  background: var(--emerald-soft);
+  color: var(--emerald-text);
+  border-color: var(--emerald-border);
 }
 
 .kpi-icon-box.amber {
-  background: rgba(245, 158, 11, 0.14);
-  color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  border-color: var(--amber-border);
 }
 
 .kpi-body {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  min-width: 0;
+  gap: 0.1rem;
 }
 
 .kpi-label {
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
 }
 
 .kpi-value {
-  font-size: 1.5rem;
-  font-weight: 800;
-  margin-top: 0.15rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.25;
 }
 
-.font-truncate {
+.kpi-truncate {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -591,49 +599,73 @@ onMounted(() => {
 .toolbar {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding: 1.25rem;
+  gap: 0.85rem;
+  padding: 0.9rem 1.15rem;
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .toolbar-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 .search-box {
   position: relative;
-  max-width: 480px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
+  max-width: 460px;
+}
+
+@media (max-width: 640px) {
+  .search-box {
+    max-width: none;
+  }
 }
 
 .search-icon {
   position: absolute;
-  left: 12px;
+  left: 0.85rem;
   top: 50%;
   transform: translateY(-50%);
   color: var(--text-muted);
+  pointer-events: none;
 }
 
-.search-input {
+.form-input.search-input {
   width: 100%;
-  padding-left: 2.5rem;
+  padding-left: 2.4rem;
   padding-right: 2.2rem;
-  background: rgba(10, 20, 36, 0.6);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  color: var(--text-main);
-  height: 42px;
-}
-
-.search-input:focus {
-  border-color: var(--primary);
-  outline: none;
 }
 
 .btn-clear-search {
   position: absolute;
-  right: 10px;
+  right: 0.65rem;
   top: 50%;
   transform: translateY(-50%);
-  background: none;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
   border: none;
+  border-radius: var(--radius-xs);
   color: var(--text-muted);
   cursor: pointer;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.btn-clear-search:hover {
+  color: var(--text-main);
+  background: var(--bg-surface-2);
 }
 
 .quick-tags {
@@ -641,29 +673,43 @@ onMounted(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.quick-tags-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .tag-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.375rem;
 }
 
 .chip-btn {
-  background: rgba(255, 255, 255, 0.05);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--bg-surface-2);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  border-radius: 9999px;
-  padding: 0.25rem 0.65rem;
-  font-size: 0.75rem;
+  border-radius: var(--radius-full);
+  padding: 0.22rem 0.6rem;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .chip-btn:hover:not(:disabled) {
-  background: rgba(0, 210, 255, 0.15);
-  color: var(--primary);
-  border-color: rgba(0, 210, 255, 0.3);
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  border-color: var(--primary-border);
 }
 
 .chip-btn:disabled {
@@ -674,29 +720,39 @@ onMounted(() => {
 /* Cards Grid */
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 1rem;
+}
+
+@media (min-width: 1024px) {
+  .cards-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .prov-card {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 1.25rem;
-  padding: 1.35rem;
-  border-radius: var(--radius-lg);
+  gap: 0.95rem;
+  padding: 1.1rem 1.15rem;
+}
+
+.prov-card:hover {
+  border-color: var(--border-default);
 }
 
 .prov-card-header {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.8rem;
 }
 
 .prov-badge-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -706,247 +762,164 @@ onMounted(() => {
 .prov-meta {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  min-width: 0;
 }
 
 .prov-title {
-  font-size: 1.1rem;
+  font-size: 0.98rem;
   font-weight: 700;
+  color: var(--text-main);
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.prov-id {
+  font-size: 0.72rem;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
 .prov-stats {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  background: rgba(0, 0, 0, 0.2);
-  padding: 0.85rem;
-  border-radius: var(--radius-md);
-  border: 1px solid rgba(255, 255, 255, 0.03);
+  background: var(--bg-inset);
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
 }
 
 .stat-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.85rem;
+  gap: 0.5rem;
 }
 
 .stat-title {
+  font-size: 0.78rem;
   color: var(--text-secondary);
 }
 
 .stat-num {
-  font-weight: 800;
-  font-size: 1.05rem;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text-main);
 }
 
 .progress-track {
   width: 100%;
-  height: 6px;
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 3px;
+  height: 4px;
+  background: var(--bg-surface-3);
+  border-radius: var(--radius-full);
   overflow: hidden;
-  margin-top: 0.2rem;
 }
 
 .progress-fill {
   height: 100%;
-  transition: width 0.4s ease;
-  border-radius: 3px;
+  border-radius: var(--radius-full);
+  transition: width 0.35s ease;
 }
 
 .stat-footer-text {
-  font-size: 0.72rem;
-  color: var(--text-muted);
+  font-size: 0.74rem;
+  color: var(--text-secondary);
 }
 
 .prov-card-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 0.75rem;
 }
 
-.btn-icon {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 0.4rem;
-  border-radius: var(--radius-sm);
-  transition: all 0.2s;
+.btn-danger-icon:hover:not(:disabled) {
+  background: var(--rose-soft);
+  border-color: var(--rose-border);
+  color: var(--rose-text);
 }
 
-.btn-danger-icon:hover {
-  background: rgba(244, 63, 94, 0.15);
-  color: var(--rose);
-}
-
-.btn-danger {
-  background: #e11d48;
-  color: white;
-}
-.btn-danger:hover {
-  background: #be123c;
-}
-
-/* Modals */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.75);
-  backdrop-filter: blur(8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 1rem;
-}
-
-.modal-card {
-  max-width: 500px;
-  width: 100%;
-  padding: 1.75rem;
-  background: #0d1b2e;
-  border: 1px solid var(--border-active);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
-}
-
-.danger-modal {
-  border-color: rgba(244, 63, 94, 0.4);
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.25rem;
-}
-
-.modal-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-}
-
-.modal-title-wrap h3 {
-  font-size: 1.25rem;
-  margin: 0;
-}
-
-.btn-close {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.btn-close:hover { color: var(--text-main); }
-
-.modal-body {
+/* Modal Form */
+.modal-form {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1rem;
 }
 
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
+.mb-0 {
+  margin-bottom: 0;
 }
 
-.form-label {
-  font-size: 0.85rem;
+.form-label-subtle {
+  font-size: 11px;
   font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.form-hint {
-  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
   color: var(--text-muted);
-}
-
-.form-input {
-  width: 100%;
-  padding: 0.7rem 0.9rem;
-  background: rgba(10, 20, 36, 0.8);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  color: var(--text-main);
-  font-size: 0.95rem;
-}
-
-.form-input:focus {
-  border-color: var(--primary);
-  outline: none;
-  box-shadow: 0 0 10px rgba(0, 210, 255, 0.2);
 }
 
 .chip-container {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.2rem;
+  gap: 0.375rem;
 }
 
 .chip-select {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-1);
+  border: 1px solid var(--border-default);
   color: var(--text-secondary);
-  border-radius: 9999px;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.75rem;
+  border-radius: var(--radius-full);
+  padding: 0.25rem 0.65rem;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all var(--transition-fast);
 }
 
-.chip-select:hover {
-  border-color: var(--primary);
-  color: var(--primary);
+.chip-select:hover:not(:disabled) {
+  border-color: var(--primary-border);
+  color: var(--primary-hover);
+  background: var(--primary-soft);
 }
 
 .chip-select.active {
-  background: rgba(0, 210, 255, 0.2);
+  background: var(--primary-soft);
   border-color: var(--primary);
-  color: var(--primary);
-  font-weight: 700;
-}
-
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
+  color: var(--primary-hover);
+  font-weight: 600;
 }
 
 .error-banner {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: rgba(244, 63, 94, 0.15);
-  border: 1px solid rgba(244, 63, 94, 0.3);
-  color: #fda4af;
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-md);
-  font-size: 0.85rem;
+  background: var(--rose-soft);
+  border: 1px solid var(--rose-border);
+  color: var(--rose-text);
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
 }
 
 .warning-box {
   display: flex;
-  gap: 0.65rem;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  color: #fde68a;
-  padding: 0.85rem;
-  border-radius: var(--radius-md);
-  font-size: 0.85rem;
-  line-height: 1.4;
+  align-items: flex-start;
+  gap: 0.6rem;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  color: var(--amber-text);
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 
+/* Empty State */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -958,50 +931,26 @@ onMounted(() => {
 }
 
 .empty-icon-wrap {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.04);
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.35rem;
 }
 
-.loading-state {
+.empty-state h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.empty-actions {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  padding: 4rem 1rem;
-  color: var(--text-secondary);
-}
-
-.spin-icon {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-.animate-fade {
-  animation: fadeIn 0.25s ease-out;
-}
-
-.animate-scale {
-  animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes scaleIn {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  gap: 0.6rem;
+  margin-top: 0.75rem;
 }
 </style>

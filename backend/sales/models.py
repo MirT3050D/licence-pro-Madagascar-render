@@ -1,8 +1,17 @@
+from decimal import Decimal
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
 from clients.models import Client, Provenance
 from catalog.models import Produit
+
+
+REMISE_TYPE_CHOICES = [
+    ('none', 'Aucune'),
+    ('percent', 'Pourcentage (%)'),
+    ('manual_total', 'Total manuel'),
+    ('fixed', 'Montant fixe'),
+]
 
 
 class MethodePaiement(models.Model):
@@ -73,6 +82,30 @@ class Vente(models.Model):
         db_column='numero_commande_fournisseur',
         verbose_name="Numéro de commande fournisseur"
     )
+    remise_type = models.CharField(
+        max_length=20,
+        choices=REMISE_TYPE_CHOICES,
+        default='none',
+        verbose_name="Type de remise"
+    )
+    remise_valeur = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        verbose_name="Valeur de la remise"
+    )
+    remise_montant = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        verbose_name="Montant de la remise"
+    )
+    remise_motif = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        verbose_name="Motif de la remise"
+    )
 
     class Meta:
         db_table = 'vente'
@@ -101,8 +134,21 @@ class Vente(models.Model):
         self.numero_commande_fournisseur = value
 
     @property
+    def sous_total_brut(self):
+        return sum((cmd.sous_total_brut for cmd in self.commandes.all()), Decimal('0.00'))
+
+    @property
+    def sous_total(self):
+        return sum((cmd.sous_total for cmd in self.commandes.all()), Decimal('0.00'))
+
+    @property
+    def total_remises(self):
+        line_remises = sum((cmd.remise_montant or Decimal('0.00') for cmd in self.commandes.all()), Decimal('0.00'))
+        return line_remises + (self.remise_montant or Decimal('0.00'))
+
+    @property
     def total(self):
-        return sum(cmd.quantite * cmd.prix_unitaire for cmd in self.commandes.all())
+        return max(Decimal('0.00'), self.sous_total - (self.remise_montant or Decimal('0.00')))
 
 
 class Commande(models.Model):
@@ -137,6 +183,24 @@ class Commande(models.Model):
     quantite = models.PositiveIntegerField(default=1)
     prix_unitaire = models.DecimalField(max_digits=12, decimal_places=2)
     prix_achat = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    remise_type = models.CharField(
+        max_length=20,
+        choices=REMISE_TYPE_CHOICES,
+        default='none',
+        verbose_name="Type de remise"
+    )
+    remise_valeur = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        verbose_name="Valeur de la remise"
+    )
+    remise_montant = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        verbose_name="Montant de la remise"
+    )
     date = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -164,8 +228,12 @@ class Commande(models.Model):
         self.numero_commande_fournisseur = value
 
     @property
-    def sous_total(self):
+    def sous_total_brut(self):
         return self.quantite * self.prix_unitaire
+
+    @property
+    def sous_total(self):
+        return max(Decimal('0.00'), self.sous_total_brut - (self.remise_montant or Decimal('0.00')))
 
 
 class MediaBuyerCommission(models.Model):

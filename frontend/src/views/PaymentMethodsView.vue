@@ -1,102 +1,127 @@
 <template>
   <div class="payments-view">
-    <!-- Header with Stats & Actions -->
-    <div class="view-header">
-      <div class="header-info">
-        <div class="title-with-badge">
-          <h2>Modes de Règlement</h2>
-          <span class="badge badge-primary">{{ methods.length }} canaux</span>
-        </div>
-        <p class="text-sm text-muted">
-          Configurez les comptes et canaux de réception des paiements (MVola, Orange Money, Espèces, Virement bancaire...).
-        </p>
-      </div>
-
-      <div class="header-actions">
-        <button @click="openCreateModal" class="btn btn-primary">
-          <Plus :size="18" />
-          <span>Nouveau Mode de Règlement</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- KPI Summary Cards -->
+    <!-- KPI Summary Strip -->
     <div class="kpi-grid">
       <div class="card kpi-card">
         <div class="kpi-icon-box cyan">
-          <CreditCard :size="22" />
+          <CreditCard :size="18" />
         </div>
         <div class="kpi-body">
-          <span class="kpi-label">TOTAL CANAUX</span>
-          <span class="kpi-value">{{ methods.length }}</span>
+          <span class="kpi-label">Total canaux</span>
+          <span class="kpi-value tabular-nums">{{ formatNumber(methods.length) }}</span>
         </div>
       </div>
 
       <div class="card kpi-card">
         <div class="kpi-icon-box emerald">
-          <CheckCircle2 :size="22" />
+          <CheckCircle2 :size="18" />
         </div>
         <div class="kpi-body">
-          <span class="kpi-label">CANAUX ACTIFS</span>
-          <span class="kpi-value text-emerald">{{ activeCount }}</span>
+          <span class="kpi-label">Canaux actifs</span>
+          <span class="kpi-value text-emerald tabular-nums">{{ formatNumber(activeCount) }}</span>
         </div>
       </div>
 
       <div class="card kpi-card">
         <div class="kpi-icon-box amber">
-          <Wallet :size="22" />
+          <Wallet :size="18" />
         </div>
         <div class="kpi-body">
-          <span class="kpi-label">VENTES ASSOCIÉES</span>
-          <span class="kpi-value text-amber">{{ totalSalesCount }}</span>
+          <span class="kpi-label">Ventes associées</span>
+          <span class="kpi-value text-amber tabular-nums">{{ formatNumber(totalSalesCount) }}</span>
         </div>
       </div>
     </div>
 
-    <!-- Filters & Search Toolbar -->
-    <div class="toolbar card">
+    <!-- Single-Row Toolbar -->
+    <div class="card toolbar">
       <div class="search-box">
-        <Search :size="18" class="search-icon" />
+        <Search :size="16" class="search-icon" />
         <input
+          id="pm-search"
           v-model="searchQuery"
+          name="pm-search"
           type="text"
           class="form-input search-input"
-          placeholder="Rechercher par nom (ex: MVola, BNI) ou coordonnées..."
+          placeholder="Rechercher par nom (MVola, BNI) ou coordonnées..."
+          aria-label="Rechercher un mode de règlement"
         />
-        <button v-if="searchQuery" @click="searchQuery = ''" class="btn-clear-search">
+        <button
+          v-if="searchQuery"
+          type="button"
+          class="btn-clear-search"
+          aria-label="Effacer la recherche"
+          @click="searchQuery = ''"
+        >
           <X :size="14" />
         </button>
       </div>
 
-      <div class="filter-pills">
+      <div class="segmented-tabs" role="tablist" aria-label="Filtrer par statut">
         <button
-          @click="statusFilter = 'all'"
+          type="button"
+          role="tab"
+          :aria-selected="statusFilter === 'all'"
           class="pill-btn"
           :class="{ active: statusFilter === 'all' }"
+          @click="statusFilter = 'all'"
         >
-          Tous ({{ methods.length }})
+          <span>Tous</span>
+          <span class="pill-count tabular-nums">{{ methods.length }}</span>
         </button>
         <button
-          @click="statusFilter = 'active'"
+          type="button"
+          role="tab"
+          :aria-selected="statusFilter === 'active'"
           class="pill-btn"
           :class="{ active: statusFilter === 'active' }"
+          @click="statusFilter = 'active'"
         >
-          Actifs ({{ activeCount }})
+          <span>Actifs</span>
+          <span class="pill-count tabular-nums">{{ activeCount }}</span>
         </button>
         <button
-          @click="statusFilter = 'inactive'"
+          type="button"
+          role="tab"
+          :aria-selected="statusFilter === 'inactive'"
           class="pill-btn"
           :class="{ active: statusFilter === 'inactive' }"
+          @click="statusFilter = 'inactive'"
         >
-          Inactifs ({{ inactiveCount }})
+          <span>Inactifs</span>
+          <span class="pill-count tabular-nums">{{ inactiveCount }}</span>
         </button>
       </div>
+
+      <button type="button" class="btn btn-primary toolbar-cta" @click="openCreateModal">
+        <Plus :size="16" />
+        <span>Nouveau Mode</span>
+      </button>
     </div>
 
-    <!-- Loading State -->
-    <div v-if="loading" class="loading-state">
-      <RefreshCw :size="32" class="spin-icon text-primary" />
-      <span>Chargement des méthodes de paiement...</span>
+    <!-- Skeleton Loading State -->
+    <div v-if="loading" class="methods-grid" aria-busy="true" aria-label="Chargement des modes de règlement">
+      <div v-for="n in 6" :key="n" class="card method-card">
+        <div class="card-header-row">
+          <div class="method-brand">
+            <span class="skeleton-bar" style="width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;"></span>
+            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+              <span class="skeleton-bar" style="width: 130px; height: 14px;"></span>
+              <span class="skeleton-bar" style="width: 82px; height: 10px;"></span>
+            </div>
+          </div>
+          <span class="skeleton-bar" style="width: 62px; height: 24px; border-radius: 9999px;"></span>
+        </div>
+        <div class="method-details-box">
+          <span class="skeleton-bar" style="width: 55%; height: 10px;"></span>
+          <span class="skeleton-bar" style="width: 90%; height: 12px;"></span>
+          <span class="skeleton-bar" style="width: 72%; height: 12px;"></span>
+        </div>
+        <div class="card-footer-row">
+          <span class="skeleton-bar" style="width: 72px; height: 12px;"></span>
+          <span class="skeleton-bar" style="width: 112px; height: 28px; border-radius: 8px;"></span>
+        </div>
+      </div>
     </div>
 
     <!-- Payment Methods Grid -->
@@ -104,76 +129,80 @@
       <div
         v-for="item in filteredMethods"
         :key="item.id"
-        class="card method-card"
-        :class="{ 'card-inactive': !item.is_active, [getMethodTheme(item.label)]: true }"
+        class="card method-card animate-fade"
+        :class="{ 'card-inactive': !item.is_active }"
       >
-        <!-- Card Header: Brand Icon, Name, and Status Toggle -->
         <div class="card-header-row">
           <div class="method-brand">
             <div class="brand-avatar" :class="getMethodTheme(item.label)">
-              <component :is="getMethodIcon(item.label)" :size="20" />
+              <component :is="getMethodIcon(item.label)" :size="18" />
             </div>
             <div class="brand-text">
-              <h3 class="method-label">{{ item.label }}</h3>
+              <h3 class="method-label" :title="item.label">{{ item.label }}</h3>
               <span class="brand-type-badge">{{ getMethodTypeName(item.label) }}</span>
             </div>
           </div>
 
-          <!-- Quick Toggle Active Status -->
           <button
-            @click="toggleActive(item)"
+            type="button"
             class="status-toggle-btn"
             :class="item.is_active ? 'toggle-on' : 'toggle-off'"
             :title="item.is_active ? 'Cliquer pour désactiver' : 'Cliquer pour activer'"
             :disabled="togglingId === item.id"
+            @click="toggleActive(item)"
           >
             <span class="toggle-indicator"></span>
-            <span class="toggle-text">{{ item.is_active ? 'Actif' : 'Désactivé' }}</span>
+            <span>{{ item.is_active ? 'Actif' : 'Désactivé' }}</span>
           </button>
         </div>
 
-        <!-- Details / Account Instructions Box -->
         <div class="method-details-box">
           <div class="details-header">
-            <span class="text-xs text-muted uppercase font-bold">Instructions client & Coordonnées</span>
+            <span class="details-label">Instructions client &amp; Coordonnées</span>
             <button
               v-if="item.details"
-              @click="copyDetails(item)"
+              type="button"
               class="btn-copy-sm"
               title="Copier les coordonnées pour le client"
+              @click="copyDetails(item)"
             >
-              <Check v-if="copiedId === item.id" :size="13" class="text-emerald" />
-              <Copy v-else :size="13" />
-              <span>{{ copiedId === item.id ? 'Copié !' : 'Copier' }}</span>
+              <Check v-if="copiedId === item.id" :size="12" class="text-emerald" />
+              <Copy v-else :size="12" />
+              <span>{{ copiedId === item.id ? 'Copié' : 'Copier' }}</span>
             </button>
           </div>
-          <div class="details-content">
-            <p v-if="item.details" class="details-text">{{ item.details }}</p>
-            <p v-else class="text-muted text-xs italic">Aucune consigne ou numéro renseigné.</p>
-          </div>
+          <p v-if="item.details" class="details-text">{{ item.details }}</p>
+          <p v-else class="details-empty">Aucune consigne ou numéro renseigné.</p>
         </div>
 
-        <!-- Card Footer: Stats & Actions -->
         <div class="card-footer-row">
           <div class="sales-counter" :title="`${item.ventes_count || 0} vente(s) enregistrée(s) avec ce mode`">
-            <ShoppingCart :size="14" class="text-secondary" />
-            <span class="text-xs">
-              <strong>{{ item.ventes_count || 0 }}</strong> {{ item.ventes_count === 1 ? 'vente' : 'ventes' }}
+            <ShoppingCart :size="13" class="text-muted" />
+            <span class="text-xs text-secondary tabular-nums">
+              <strong class="text-main">{{ formatNumber(item.ventes_count || 0) }}</strong>
+              {{ item.ventes_count === 1 ? 'vente' : 'ventes' }}
             </span>
           </div>
 
           <div class="card-actions">
-            <button @click="openEditModal(item)" class="btn btn-secondary btn-sm" title="Modifier ce mode">
-              <Edit3 :size="14" />
+            <button
+              type="button"
+              class="btn btn-secondary btn-xs"
+              title="Modifier ce mode"
+              @click="openEditModal(item)"
+            >
+              <Edit3 :size="12" />
               <span>Modifier</span>
             </button>
 
             <button
-              @click="confirmDelete(item)"
+              type="button"
               class="btn-icon btn-danger-icon"
-              title="Supprimer définitivement"
+              title="Supprimer ce mode"
+              :aria-label="`Supprimer ${item.label}`"
+              @click="requestDelete(item)"
             >
-              <Trash2 :size="15" />
+              <Trash2 :size="14" />
             </button>
           </div>
         </div>
@@ -181,109 +210,142 @@
     </div>
 
     <!-- Empty State -->
-    <div v-else class="empty-state card">
-      <CreditCard :size="48" class="text-muted" />
+    <div v-else class="card empty-state">
+      <div class="empty-icon-wrap">
+        <CreditCard :size="28" class="text-muted" />
+      </div>
       <h3>Aucun mode de règlement trouvé</h3>
-      <p class="text-muted text-sm" v-if="searchQuery || statusFilter !== 'all'">
-        Aucun résultat pour cette recherche. Essayez de réinitialiser vos filtres.
+      <p v-if="searchQuery || statusFilter !== 'all'" class="text-secondary text-sm">
+        Aucun résultat pour ces critères. Essayez de réinitialiser vos filtres.
       </p>
-      <p class="text-muted text-sm" v-else>
+      <p v-else class="text-secondary text-sm">
         Ajoutez votre premier compte de réception (MVola, Orange Money, Espèces...) pour enregistrer des ventes.
       </p>
-      <button @click="openCreateModal" class="btn btn-primary mt-3">
-        <Plus :size="16" />
-        <span>Créer un Mode de Règlement</span>
-      </button>
-    </div>
-
-    <!-- MODAL: Créer / Modifier Mode de Paiement -->
-    <div v-if="showModal" class="modal-backdrop" @click.self="showModal = false">
-      <div class="modal-card card animate-fade">
-        <div class="modal-header">
-          <div class="modal-title-wrap">
-            <div class="modal-icon-badge" :class="isEditing ? 'amber' : 'cyan'">
-              <CreditCard :size="20" />
-            </div>
-            <div>
-              <h3>{{ isEditing ? 'Modifier le Mode de Règlement' : 'Nouveau Mode de Règlement' }}</h3>
-              <span class="text-xs text-muted">
-                {{ isEditing ? 'Mise à jour des coordonnées et statut' : 'Ajoutez un nouveau canal de réception' }}
-              </span>
-            </div>
-          </div>
-          <button @click="showModal = false" class="btn-close"><X :size="20" /></button>
-        </div>
-
-        <form @submit.prevent="submitForm" class="modal-body">
-          <!-- Quick Presets buttons (Creation only) -->
-          <div v-if="!isEditing" class="form-group presets-group">
-            <label class="form-label text-xs">Modèles rapides en 1 clic :</label>
-            <div class="presets-row">
-              <button
-                type="button"
-                v-for="preset in presets"
-                :key="preset.label"
-                @click="applyPreset(preset)"
-                class="preset-chip"
-                :class="preset.theme"
-              >
-                <span>{{ preset.emoji }}</span>
-                <span>{{ preset.shortName }}</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Label -->
-          <div class="form-group">
-            <label class="form-label">Nom du mode de paiement *</label>
-            <input
-              v-model="form.label"
-              required
-              type="text"
-              class="form-input"
-              placeholder="Ex: MVola Telma, Orange Money, Espèces..."
-            />
-          </div>
-
-          <!-- Details / Instructions -->
-          <div class="form-group">
-            <label class="form-label">Coordonnées & Instructions client</label>
-            <textarea
-              v-model="form.details"
-              rows="3"
-              class="form-textarea font-mono text-sm"
-              placeholder="Ex: Numéro : 034 XX XXX XX (Titulaire : NOM Prénom)&#10;Tapez *111# pour valider le transfert."
-            ></textarea>
-            <span class="form-hint">
-              Ces informations pourront être copiées en 1 clic par vos media buyers pour les transmettre aux clients.
-            </span>
-          </div>
-
-          <!-- Active Switch -->
-          <div class="form-group active-toggle-group">
-            <label class="checkbox-container">
-              <input type="checkbox" v-model="form.is_active" />
-              <span class="checkmark"></span>
-              <span class="checkbox-label">
-                <strong>Mode actif</strong>
-                <span class="text-xs text-muted block">Proposé automatiquement dans le menu déroulant des ventes.</span>
-              </span>
-            </label>
-          </div>
-
-          <!-- Actions -->
-          <div class="modal-actions">
-            <button type="button" @click="showModal = false" class="btn btn-secondary">
-              Annuler
-            </button>
-            <button type="submit" class="btn btn-primary" :disabled="submitting">
-              <span v-if="submitting">Enregistrement...</span>
-              <span v-else>{{ isEditing ? 'Sauvegarder les modifications' : 'Créer le mode' }}</span>
-            </button>
-          </div>
-        </form>
+      <div class="empty-actions">
+        <button
+          v-if="searchQuery || statusFilter !== 'all'"
+          type="button"
+          class="btn btn-secondary btn-sm"
+          @click="resetFilters"
+        >
+          Réinitialiser
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" @click="openCreateModal">
+          <Plus :size="15" />
+          <span>Créer un mode</span>
+        </button>
       </div>
     </div>
+
+    <!-- Modal: Create / Edit Payment Method -->
+    <BaseModal
+      v-model="showModal"
+      :title="isEditing ? 'Modifier le mode de règlement' : 'Nouveau mode de règlement'"
+      :subtitle="
+        isEditing
+          ? 'Mise à jour des coordonnées et du statut.'
+          : 'Ajoutez un nouveau canal de réception des paiements.'
+      "
+      size="md"
+      :persistent="submitting"
+    >
+      <form id="pm-form" class="modal-form" @submit.prevent="submitForm">
+        <div v-if="!isEditing" class="presets-group">
+          <span class="presets-label">Modèles rapides en 1 clic</span>
+          <div class="presets-row">
+            <button
+              v-for="preset in presets"
+              :key="preset.label"
+              type="button"
+              class="preset-chip"
+              :class="preset.theme"
+              @click="applyPreset(preset)"
+            >
+              <component :is="preset.icon" :size="12" />
+              <span>{{ preset.shortName }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="pm-label" class="form-label">Nom du mode de paiement *</label>
+          <input
+            id="pm-label"
+            v-model="form.label"
+            name="label"
+            type="text"
+            class="form-input"
+            placeholder="Ex: MVola Telma, Orange Money, Espèces..."
+            required
+            :disabled="submitting"
+          />
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="pm-details" class="form-label">Coordonnées &amp; instructions client</label>
+          <textarea
+            id="pm-details"
+            v-model="form.details"
+            name="details"
+            rows="3"
+            class="form-textarea font-mono text-sm"
+            placeholder="Ex: Numéro : 034 XX XXX XX (Titulaire : NOM Prénom)&#10;Tapez #111# pour valider le transfert."
+            :disabled="submitting"
+          ></textarea>
+          <span class="form-hint">
+            Ces informations pourront être copiées en 1 clic pour les transmettre rapidement aux clients.
+          </span>
+        </div>
+
+        <label for="pm-is-active" class="checkbox-card">
+          <input
+            id="pm-is-active"
+            v-model="form.is_active"
+            name="is_active"
+            type="checkbox"
+            class="checkbox-native"
+            :disabled="submitting"
+          />
+          <span class="checkbox-text">
+            <strong>Mode actif</strong>
+            <span class="text-xs text-muted">Proposé automatiquement dans le menu déroulant des ventes.</span>
+          </span>
+        </label>
+      </form>
+
+      <template #footer>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="submitting"
+          @click="showModal = false"
+        >
+          Annuler
+        </button>
+        <button
+          type="submit"
+          form="pm-form"
+          class="btn btn-primary"
+          :disabled="submitting || !form.label.trim()"
+        >
+          <RefreshCw v-if="submitting" :size="14" class="spin-icon" />
+          <span>{{ isEditing ? 'Sauvegarder' : 'Créer le mode' }}</span>
+        </button>
+      </template>
+    </BaseModal>
+
+    <!-- ConfirmDialog: Delete or Deactivate Payment Method -->
+    <ConfirmDialog
+      v-model="showConfirmDialog"
+      :title="confirmDialogTitle"
+      :message="confirmDialogMessage"
+      :confirm-text="confirmDialogButtonText"
+      cancel-text="Annuler"
+      :variant="confirmMode === 'deactivate' ? 'primary' : 'danger'"
+      :loading="confirmLoading"
+      @confirm="handleConfirmAction"
+      @cancel="pendingItem = null"
+    />
   </div>
 </template>
 
@@ -304,9 +366,15 @@ import {
   Smartphone,
   Banknote,
   Building2,
-  ShoppingCart
+  ShoppingCart,
 } from '@lucide/vue'
 import apiClient from '../api/client'
+import BaseModal from '../components/BaseModal.vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
+import { useToast } from '../composables/useToast'
+import { formatNumber } from '../utils/formatters'
+
+const toast = useToast()
 
 const methods = ref([])
 const loading = ref(false)
@@ -315,9 +383,8 @@ const togglingId = ref(null)
 const copiedId = ref(null)
 
 const searchQuery = ref('')
-const statusFilter = ref('all') // 'all', 'active', 'inactive'
+const statusFilter = ref('all')
 
-// Modal State
 const showModal = ref(false)
 const isEditing = ref(false)
 const editingId = ref(null)
@@ -328,61 +395,60 @@ const form = ref({
   is_active: true,
 })
 
-// Quick Templates for Madagascar
+const showConfirmDialog = ref(false)
+const confirmMode = ref('delete')
+const pendingItem = ref(null)
+const confirmLoading = ref(false)
+
 const presets = [
   {
     label: 'MVola (Telma)',
     shortName: 'MVola',
-    emoji: '📱',
+    icon: Smartphone,
     theme: 'theme-mvola',
-    details: 'Numéro MVola : 034 XX XXX XX\nTitulaire : [Nom complet]\nValider via #111#'
+    details: 'Numéro MVola : 034 XX XXX XX\nTitulaire : [Nom complet]\nValider via #111#',
   },
   {
     label: 'Orange Money',
     shortName: 'Orange Money',
-    emoji: '🍊',
+    icon: Smartphone,
     theme: 'theme-orange',
-    details: 'Numéro Orange Money : 032 XX XXX XX\nTitulaire : [Nom complet]\nValider via #144#'
+    details: 'Numéro Orange Money : 032 XX XXX XX\nTitulaire : [Nom complet]\nValider via #144#',
   },
   {
     label: 'Airtel Money',
     shortName: 'Airtel Money',
-    emoji: '🔴',
+    icon: Smartphone,
     theme: 'theme-airtel',
-    details: 'Numéro Airtel Money : 033 XX XXX XX\nTitulaire : [Nom complet]\nValider via *436#'
+    details: 'Numéro Airtel Money : 033 XX XXX XX\nTitulaire : [Nom complet]\nValider via *436#',
   },
   {
     label: 'Espèces (En main propre)',
     shortName: 'Espèces',
-    emoji: '💵',
+    icon: Banknote,
     theme: 'theme-cash',
-    details: 'Paiement en espèces lors de la remise de la licence / en main propre.'
+    details: 'Paiement en espèces lors de la remise de la licence / en main propre.',
   },
   {
     label: 'Virement Bancaire (BNI / BOA)',
     shortName: 'Banque',
-    emoji: '🏦',
+    icon: Building2,
     theme: 'theme-bank',
-    details: 'Banque : BNI Madagascar\nIBAN / RIB : 00004 00000 00000000000 00\nTitulaire : LICENCE PRO'
-  }
+    details: 'Banque : BNI Madagascar\nIBAN / RIB : 00004 00000 00000000000 00\nTitulaire : LICENCE PRO',
+  },
 ]
 
-// Computed counts
-const activeCount = computed(() => methods.value.filter(m => m.is_active).length)
-const inactiveCount = computed(() => methods.value.filter(m => !m.is_active).length)
-const totalSalesCount = computed(() => {
-  return methods.value.reduce((acc, m) => acc + (m.ventes_count || 0), 0)
-})
+const activeCount = computed(() => methods.value.filter((m) => m.is_active).length)
+const inactiveCount = computed(() => methods.value.filter((m) => !m.is_active).length)
+const totalSalesCount = computed(() =>
+  methods.value.reduce((acc, m) => acc + (m.ventes_count || 0), 0)
+)
 
-// Filtered Methods list
 const filteredMethods = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
-  return methods.value.filter(m => {
-    // Status filter
+  return methods.value.filter((m) => {
     if (statusFilter.value === 'active' && !m.is_active) return false
     if (statusFilter.value === 'inactive' && m.is_active) return false
-
-    // Search query
     if (!query) return true
     const labelMatch = (m.label || '').toLowerCase().includes(query)
     const detailsMatch = (m.details || '').toLowerCase().includes(query)
@@ -390,16 +456,41 @@ const filteredMethods = computed(() => {
   })
 })
 
+const confirmDialogTitle = computed(() => {
+  return confirmMode.value === 'deactivate'
+    ? 'Désactiver ce mode ?'
+    : 'Supprimer ce mode de règlement ?'
+})
+
+const confirmDialogButtonText = computed(() => {
+  return confirmMode.value === 'deactivate'
+    ? 'Désactiver'
+    : 'Supprimer définitivement'
+})
+
+const confirmDialogMessage = computed(() => {
+  if (!pendingItem.value) return ''
+  if (confirmMode.value === 'deactivate') {
+    return `Ce mode est lié à ${formatNumber(pendingItem.value.ventes_count)} vente(s) existante(s) et ne peut pas être supprimé afin de préserver l'historique comptable. Souhaitez-vous le désactiver pour qu'il ne soit plus proposé ?`
+  }
+  return `Confirmez-vous la suppression définitive du mode « ${pendingItem.value.label} » ?`
+})
+
 async function fetchMethods() {
   loading.value = true
   try {
     const res = await apiClient.get('/ventes/methodes-paiement/')
-    methods.value = res.data
+    methods.value = res.data?.results ?? res.data ?? []
   } catch (err) {
-    console.error('Erreur chargement méthodes:', err)
+    toast.error(err.response?.data?.error || 'Impossible de charger les modes de règlement.')
   } finally {
     loading.value = false
   }
+}
+
+function resetFilters() {
+  searchQuery.value = ''
+  statusFilter.value = 'all'
 }
 
 function openCreateModal() {
@@ -436,13 +527,19 @@ async function submitForm() {
   try {
     if (isEditing.value && editingId.value) {
       await apiClient.put(`/ventes/methodes-paiement/${editingId.value}/`, form.value)
+      toast.success(`Mode « ${form.value.label} » mis à jour.`)
     } else {
       await apiClient.post('/ventes/methodes-paiement/', form.value)
+      toast.success(`Mode « ${form.value.label} » créé.`)
     }
     showModal.value = false
     await fetchMethods()
   } catch (err) {
-    alert(err.response?.data?.error || err.response?.data?.detail || "Erreur lors de l'enregistrement.")
+    toast.error(
+      err.response?.data?.error ||
+        err.response?.data?.detail ||
+        "Erreur lors de l'enregistrement du mode de règlement."
+    )
   } finally {
     submitting.value = false
   }
@@ -453,53 +550,77 @@ async function toggleActive(item) {
   try {
     const res = await apiClient.post(`/ventes/methodes-paiement/${item.id}/toggle-active/`)
     item.is_active = res.data.is_active
-  } catch (err) {
-    // Fallback to standard patch if toggle-active route not available
+    toast.success(`Mode « ${item.label} » ${item.is_active ? 'activé' : 'désactivé'}.`)
+  } catch {
     try {
       const res = await apiClient.patch(`/ventes/methodes-paiement/${item.id}/`, {
-        is_active: !item.is_active
+        is_active: !item.is_active,
       })
       item.is_active = res.data.is_active
+      toast.success(`Mode « ${item.label} » ${item.is_active ? 'activé' : 'désactivé'}.`)
     } catch (fallbackErr) {
-      alert("Erreur lors de la mise à jour du statut.")
+      toast.error(fallbackErr.response?.data?.error || 'Erreur lors de la mise à jour du statut.')
     }
   } finally {
     togglingId.value = null
   }
 }
 
-async function confirmDelete(item) {
+function requestDelete(item) {
   if (item.ventes_count > 0) {
-    const shouldDeactivate = confirm(
-      `Ce mode de paiement est lié à ${item.ventes_count} vente(s) existante(s) et ne peut être supprimé pour préserver l'historique comptable.\n\nSouhaitez-vous le DÉSACTIVER pour qu'il ne soit plus proposé aux clients ?`
-    )
-    if (shouldDeactivate && item.is_active) {
-      await toggleActive(item)
+    if (!item.is_active) {
+      toast.info(
+        `« ${item.label} » est lié à ${formatNumber(item.ventes_count)} vente(s) et est déjà désactivé.`
+      )
+      return
     }
+    pendingItem.value = item
+    confirmMode.value = 'deactivate'
+    showConfirmDialog.value = true
     return
   }
 
-  if (!confirm(`Confirmez-vous la suppression définitive du mode "${item.label}" ?`)) return
+  pendingItem.value = item
+  confirmMode.value = 'delete'
+  showConfirmDialog.value = true
+}
+
+async function handleConfirmAction() {
+  if (!pendingItem.value) return
+  const target = pendingItem.value
+  confirmLoading.value = true
 
   try {
-    await apiClient.delete(`/ventes/methodes-paiement/${item.id}/`)
-    await fetchMethods()
+    if (confirmMode.value === 'deactivate') {
+      await toggleActive(target)
+    } else {
+      await apiClient.delete(`/ventes/methodes-paiement/${target.id}/`)
+      toast.success(`Mode « ${target.label} » supprimé.`)
+      await fetchMethods()
+    }
+    showConfirmDialog.value = false
+    pendingItem.value = null
   } catch (err) {
-    const errMsg = err.response?.data?.error || "Erreur lors de la suppression."
-    alert(errMsg)
+    toast.error(err.response?.data?.error || 'Erreur lors de la suppression.')
+  } finally {
+    confirmLoading.value = false
   }
 }
 
-function copyDetails(item) {
+async function copyDetails(item) {
   if (!item.details) return
-  navigator.clipboard.writeText(item.details)
-  copiedId.value = item.id
-  setTimeout(() => {
-    if (copiedId.value === item.id) copiedId.value = null
-  }, 2200)
+  try {
+    await navigator.clipboard.writeText(item.details)
+    copiedId.value = item.id
+    toast.success(`Coordonnées « ${item.label} » copiées.`)
+    setTimeout(() => {
+      if (copiedId.value === item.id) copiedId.value = null
+    }, 2200)
+  } catch {
+    toast.error('Impossible de copier dans le presse-papiers.')
+  }
 }
 
-// Brand Visual Helpers
 function getMethodTheme(label) {
   const l = (label || '').toLowerCase()
   if (l.includes('mvola')) return 'theme-mvola'
@@ -522,7 +643,7 @@ function getMethodTypeName(label) {
   const l = (label || '').toLowerCase()
   if (l.includes('mvola') || l.includes('orange') || l.includes('airtel')) return 'Mobile Money'
   if (l.includes('espèce') || l.includes('espece') || l.includes('cash')) return 'Paiement Espèces'
-  if (l.includes('virement') || l.includes('banque')) return 'Virement Bancaire'
+  if (l.includes('virement') || l.includes('banque') || l.includes('bni') || l.includes('boa')) return 'Virement Bancaire'
   return 'Canal de Paiement'
 }
 
@@ -535,107 +656,104 @@ onMounted(() => {
 .payments-view {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 
-/* Header */
-.view-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.title-with-badge {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.title-with-badge h2 {
-  font-size: 1.75rem;
-  font-weight: 800;
-  color: var(--text-main);
-  margin: 0;
-}
-
-/* KPI Summary Grid */
+/* KPI Strip */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 760px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .kpi-card {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
-  padding: 1.25rem;
+  gap: 0.9rem;
+  padding: 0.95rem 1.15rem;
 }
 
 .kpi-icon-box {
-  width: 50px;
-  height: 50px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  border: 1px solid transparent;
 }
 
 .kpi-icon-box.cyan {
-  background: rgba(0, 210, 255, 0.12);
-  color: #00d2ff;
-  border: 1px solid rgba(0, 210, 255, 0.3);
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  border-color: var(--primary-border);
 }
 
 .kpi-icon-box.emerald {
-  background: rgba(52, 211, 153, 0.12);
-  color: #34d399;
-  border: 1px solid rgba(52, 211, 153, 0.3);
+  background: var(--emerald-soft);
+  color: var(--emerald-text);
+  border-color: var(--emerald-border);
 }
 
 .kpi-icon-box.amber {
-  background: rgba(251, 191, 36, 0.12);
-  color: #fbbf24;
-  border: 1px solid rgba(251, 191, 36, 0.3);
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  border-color: var(--amber-border);
 }
 
 .kpi-body {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  min-width: 0;
+  gap: 0.1rem;
 }
 
 .kpi-label {
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
+  letter-spacing: 0.05em;
   color: var(--text-muted);
 }
 
 .kpi-value {
-  font-size: 1.75rem;
-  font-weight: 800;
-  line-height: 1;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.25;
 }
 
-/* Toolbar */
+/* Single-Row Toolbar */
 .toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.85rem 1.25rem;
-  flex-wrap: wrap;
+  gap: 0.85rem;
+  padding: 0.8rem 1.1rem;
+}
+
+@media (max-width: 900px) {
+  .toolbar {
+    flex-wrap: wrap;
+  }
+  .search-box {
+    flex: 1 1 100%;
+    max-width: none;
+  }
 }
 
 .search-box {
   position: relative;
   flex: 1;
-  min-width: 260px;
-  max-width: 480px;
+  min-width: 220px;
+  max-width: 440px;
 }
 
 .search-icon {
@@ -647,85 +765,108 @@ onMounted(() => {
   pointer-events: none;
 }
 
-.search-input {
+.form-input.search-input {
   width: 100%;
-  padding-left: 2.5rem;
-  padding-right: 2rem;
+  padding-left: 2.4rem;
+  padding-right: 2.2rem;
 }
 
 .btn-clear-search {
   position: absolute;
-  right: 0.75rem;
+  right: 0.65rem;
   top: 50%;
   transform: translateY(-50%);
-  background: none;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
   border: none;
+  border-radius: var(--radius-xs);
   color: var(--text-muted);
   cursor: pointer;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
-.filter-pills {
-  display: flex;
+.btn-clear-search:hover {
+  color: var(--text-main);
+  background: var(--bg-surface-2);
+}
+
+.segmented-tabs {
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem;
+  padding: 0.22rem;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
 }
 
 .pill-btn {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-  padding: 0.4rem 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.72rem;
+  border: 1px solid transparent;
   border-radius: var(--radius-full);
-  font-size: 0.8rem;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .pill-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
   color: var(--text-main);
 }
 
 .pill-btn.active {
-  background: rgba(0, 210, 255, 0.15);
-  border-color: var(--primary-color);
-  color: var(--primary-color);
-  box-shadow: 0 0 10px rgba(0, 210, 255, 0.2);
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary-hover);
 }
 
-/* Grid of Methods */
+.pill-count {
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+
+.toolbar-cta {
+  flex-shrink: 0;
+}
+
+/* Methods Grid */
 .methods-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 1rem;
 }
 
 .method-card {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 1.25rem;
-  gap: 1.15rem;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-  position: relative;
-  overflow: hidden;
+  padding: 1.15rem;
+  gap: 0.9rem;
 }
 
 .method-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  border-color: var(--border-default);
 }
 
 .method-card.card-inactive {
-  opacity: 0.65;
-  filter: grayscale(0.2);
+  opacity: 0.68;
 }
 
-/* Card Header */
 .card-header-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
 }
@@ -733,165 +874,193 @@ onMounted(() => {
 .method-brand {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.8rem;
+  min-width: 0;
 }
 
 .brand-avatar {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   border: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.05);
 }
 
-/* Brand Theme Styles */
 .brand-avatar.theme-mvola {
-  background: rgba(234, 179, 8, 0.15);
-  color: #eab308;
-  border-color: rgba(234, 179, 8, 0.35);
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  border-color: var(--amber-border);
 }
 
 .brand-avatar.theme-orange {
-  background: rgba(249, 115, 22, 0.15);
-  color: #f97316;
-  border-color: rgba(249, 115, 22, 0.35);
+  background: rgba(249, 115, 22, 0.14);
+  color: #fb923c;
+  border-color: rgba(249, 115, 22, 0.3);
 }
 
 .brand-avatar.theme-airtel {
-  background: rgba(239, 68, 68, 0.15);
-  color: #ef4444;
-  border-color: rgba(239, 68, 68, 0.35);
+  background: var(--rose-soft);
+  color: var(--rose-text);
+  border-color: var(--rose-border);
 }
 
 .brand-avatar.theme-cash {
-  background: rgba(52, 211, 153, 0.15);
-  color: #34d399;
-  border-color: rgba(52, 211, 153, 0.35);
+  background: var(--emerald-soft);
+  color: var(--emerald-text);
+  border-color: var(--emerald-border);
 }
 
 .brand-avatar.theme-bank {
-  background: rgba(59, 130, 246, 0.15);
-  color: #3b82f6;
-  border-color: rgba(59, 130, 246, 0.35);
+  background: rgba(59, 130, 246, 0.14);
+  color: #60a5fa;
+  border-color: rgba(59, 130, 246, 0.3);
 }
 
 .brand-avatar.theme-default {
-  background: rgba(0, 210, 255, 0.15);
-  color: #00d2ff;
-  border-color: rgba(0, 210, 255, 0.35);
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  border-color: var(--primary-border);
 }
 
 .brand-text {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.1rem;
+  min-width: 0;
 }
 
 .method-label {
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text-main);
   margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brand-type-badge {
-  font-size: 0.7rem;
+  font-size: 11px;
   text-transform: uppercase;
   color: var(--text-muted);
   font-weight: 600;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.04em;
 }
 
-/* Status Toggle Button */
+/* Status Toggle Pill */
 .status-toggle-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.25rem 0.65rem;
+  padding: 0.24rem 0.65rem;
   border-radius: var(--radius-full);
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
   cursor: pointer;
+  flex-shrink: 0;
   border: 1px solid transparent;
-  transition: all 0.2s ease;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.status-toggle-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .status-toggle-btn.toggle-on {
-  background: rgba(52, 211, 153, 0.15);
-  color: #34d399;
-  border-color: rgba(52, 211, 153, 0.35);
+  background: var(--emerald-soft);
+  color: var(--emerald-text);
+  border-color: var(--emerald-border);
 }
 
-.status-toggle-btn.toggle-on:hover {
-  background: rgba(52, 211, 153, 0.25);
-  box-shadow: 0 0 10px rgba(52, 211, 153, 0.3);
+.status-toggle-btn.toggle-on:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.2);
 }
 
 .status-toggle-btn.toggle-off {
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-muted);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  border-color: var(--border-default);
 }
 
-.status-toggle-btn.toggle-off:hover {
-  background: rgba(255, 255, 255, 0.1);
+.status-toggle-btn.toggle-off:hover:not(:disabled) {
+  background: var(--bg-surface-3);
   color: var(--text-main);
 }
 
 .toggle-indicator {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
   background: currentColor;
 }
 
 /* Details Box */
 .method-details-box {
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  padding: 0.85rem;
+  padding: 0.8rem 0.85rem;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .details-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.details-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
 }
 
 .btn-copy-sm {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bg-surface-2);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  border-radius: var(--radius-sm);
-  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius-xs);
+  padding: 0.18rem 0.5rem;
+  font-family: var(--font-sans);
   font-size: 0.7rem;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.28rem;
   cursor: pointer;
-  transition: all 0.2s ease;
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
 
 .btn-copy-sm:hover {
-  background: rgba(0, 210, 255, 0.15);
-  border-color: var(--primary-color);
-  color: var(--primary-color);
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary-hover);
 }
 
 .details-text {
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   color: var(--text-secondary);
   white-space: pre-wrap;
-  line-height: 1.45;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.details-empty {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-style: italic;
   margin: 0;
 }
 
@@ -900,154 +1069,150 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  padding-top: 0.85rem;
+  gap: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 0.75rem;
 }
 
 .sales-counter {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  color: var(--text-muted);
+  gap: 0.35rem;
+}
+
+.text-main {
+  color: var(--text-main);
 }
 
 .card-actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.375rem;
 }
 
-/* Modal Styling */
-.modal-title-wrap {
+.btn-danger-icon:hover:not(:disabled) {
+  background: var(--rose-soft);
+  border-color: var(--rose-border);
+  color: var(--rose-text);
+}
+
+/* Modal Form */
+.modal-form {
   display: flex;
-  align-items: center;
-  gap: 0.85rem;
+  flex-direction: column;
+  gap: 0.95rem;
 }
 
-.modal-icon-badge {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.mb-0 {
+  margin-bottom: 0;
 }
 
-.modal-icon-badge.cyan {
-  background: rgba(0, 210, 255, 0.15);
-  color: #00d2ff;
-  border: 1px solid rgba(0, 210, 255, 0.35);
-}
-
-.modal-icon-badge.amber {
-  background: rgba(251, 191, 36, 0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(251, 191, 36, 0.35);
-}
-
-/* Presets Group in Modal */
 .presets-group {
-  background: rgba(0, 210, 255, 0.04);
-  border: 1px solid rgba(0, 210, 255, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.75rem 0.85rem;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  padding: 0.85rem;
+}
+
+.presets-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
 }
 
 .presets-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-top: 0.35rem;
+  gap: 0.375rem;
 }
 
 .preset-chip {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-default);
   color: var(--text-secondary);
-  padding: 0.3rem 0.65rem;
+  padding: 0.28rem 0.65rem;
   border-radius: var(--radius-full);
-  font-size: 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.32rem;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all var(--transition-fast);
 }
 
 .preset-chip:hover {
-  background: rgba(0, 210, 255, 0.15);
-  border-color: var(--primary-color);
-  color: var(--text-main);
-  transform: translateY(-1px);
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary-hover);
 }
 
-.form-hint {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  line-height: 1.4;
-  margin-top: 0.25rem;
-  display: block;
-}
-
-/* Active Toggle in Modal */
-.active-toggle-group {
-  padding: 0.75rem;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-}
-
-.checkbox-container {
+.checkbox-card {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: 0.65rem;
+  padding: 0.75rem 0.85rem;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  position: relative;
-  user-select: none;
 }
 
-.checkbox-container input {
-  position: absolute;
-  opacity: 0;
+.checkbox-native {
+  width: 16px;
+  height: 16px;
+  margin-top: 0.15rem;
+  accent-color: var(--primary);
   cursor: pointer;
-  height: 0;
-  width: 0;
-}
-
-.checkmark {
-  height: 20px;
-  width: 20px;
-  background-color: rgba(255, 255, 255, 0.05);
-  border: 1.5px solid var(--border-subtle);
-  border-radius: 4px;
-  display: inline-block;
   flex-shrink: 0;
-  transition: all 0.2s ease;
-  position: relative;
 }
 
-.checkbox-container input:checked ~ .checkmark {
-  background-color: var(--primary-color);
-  border-color: var(--primary-color);
-}
-
-.checkbox-container input:checked ~ .checkmark:after {
-  content: "";
-  position: absolute;
-  display: block;
-  left: 6px;
-  top: 2px;
-  width: 5px;
-  height: 10px;
-  border: solid #000;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-
-.checkbox-label {
+.checkbox-text {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.1rem;
+  font-size: 0.84rem;
+  color: var(--text-main);
+}
+
+/* Empty State */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 3rem 1.5rem;
+  gap: 0.5rem;
+}
+
+.empty-icon-wrap {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.35rem;
+}
+
+.empty-state h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.empty-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
 }
 </style>

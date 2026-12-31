@@ -58,6 +58,7 @@ const routes = [
     path: '/utilisateurs',
     name: 'utilisateurs',
     component: UsersView,
+    meta: { requiresAdmin: true },
   },
   {
     path: '/profil',

@@ -366,18 +366,18 @@ onBeforeUnmount(() => {
 }
 
 .ss-trigger:hover:not(:disabled) {
-  border-color: rgba(0, 210, 255, 0.35);
-  background-color: rgba(14, 28, 50, 0.85);
+  border-color: var(--border-active);
+  background-color: var(--bg-surface-1);
 }
 
 .searchable-select.is-open {
-  z-index: 100;
+  z-index: 1200;
 }
 
 .searchable-select.is-open .ss-trigger {
   border-color: var(--primary);
-  box-shadow: 0 0 12px rgba(0, 210, 255, 0.2);
-  background-color: rgba(14, 28, 50, 0.95);
+  box-shadow: 0 0 0 2px var(--primary-light);
+  background-color: var(--bg-surface-2);
 }
 
 .ss-trigger:disabled {
@@ -416,7 +416,7 @@ onBeforeUnmount(() => {
 
 .ss-selected-label {
   font-weight: 600;
-  color: #ffffff;
+  color: var(--text-main);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -426,9 +426,9 @@ onBeforeUnmount(() => {
 
 .ss-selected-subtitle {
   font-size: 0.74rem;
-  color: #38bdf8;
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.25);
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
   padding: 0.1rem 0.45rem;
   border-radius: var(--radius-full);
   white-space: nowrap;
@@ -460,14 +460,14 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: 2px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .ss-btn-clear:hover {
-  color: var(--rose);
-  background: rgba(244, 63, 94, 0.15);
+  color: var(--rose-text);
+  background: var(--rose-soft);
 }
 
 .ss-chevron {
@@ -485,15 +485,23 @@ onBeforeUnmount(() => {
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  background: #091322;
-  border: 1px solid rgba(0, 210, 255, 0.3);
+  padding: 0;
+  background: var(--bg-surface-2);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
-  box-shadow: 0 16px 40px -5px rgba(0, 0, 0, 0.85), 0 0 25px rgba(0, 210, 255, 0.16);
+  box-shadow: var(--shadow-popover);
   z-index: 1200;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   animation: ss-scale 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ss-dropdown:hover {
+  border-color: var(--border-default);
+  box-shadow: var(--shadow-popover);
 }
 
 .is-compact .ss-dropdown {
@@ -508,7 +516,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   padding: 0.65rem 0.75rem;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--bg-surface-1);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -521,11 +529,11 @@ onBeforeUnmount(() => {
 
 .ss-search-input {
   width: 100%;
-  background: rgba(10, 20, 36, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   padding: 0.45rem 2rem 0.45rem 2.1rem;
-  color: #ffffff;
+  color: var(--text-main);
   font-family: inherit;
   font-size: 0.82rem;
   outline: none;
@@ -549,7 +557,7 @@ onBeforeUnmount(() => {
 }
 
 .ss-search-clear:hover {
-  color: #fff;
+  color: var(--text-main);
 }
 
 /* Status bar */
@@ -560,13 +568,13 @@ onBeforeUnmount(() => {
   padding: 0.3rem 0.85rem;
   font-size: 0.72rem;
   color: var(--text-muted);
-  background: rgba(0, 0, 0, 0.25);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  background: var(--bg-inset);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .ss-status-hint {
   font-size: 0.7rem;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted);
 }
 
 /* Options List */
@@ -592,11 +600,11 @@ onBeforeUnmount(() => {
 
 .ss-option-item:hover,
 .ss-option-item.is-highlighted {
-  background: rgba(0, 210, 255, 0.08);
+  background: var(--bg-surface-3);
 }
 
 .ss-option-item.is-selected {
-  background: rgba(0, 210, 255, 0.14);
+  background: var(--primary-soft);
 }
 
 .ss-option-body {
@@ -609,7 +617,7 @@ onBeforeUnmount(() => {
 
 .ss-option-label {
   font-size: 0.85rem;
-  color: #ffffff;
+  color: var(--text-main);
   font-weight: 500;
   line-height: 1.35;
   white-space: normal;
@@ -623,9 +631,9 @@ onBeforeUnmount(() => {
 
 .ss-option-subtitle {
   font-size: 0.72rem;
-  color: #38bdf8;
-  background: rgba(56, 189, 248, 0.1);
-  border: 1px solid rgba(56, 189, 248, 0.22);
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
   padding: 0.1rem 0.45rem;
   border-radius: var(--radius-full);
   width: fit-content;

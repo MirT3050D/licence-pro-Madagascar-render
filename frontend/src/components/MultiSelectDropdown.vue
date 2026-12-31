@@ -115,7 +115,7 @@
             <span
               v-if="opt.color?.dot || opt.color?.bg"
               class="ms-opt-dot"
-              :style="{ backgroundColor: opt.color?.dot || opt.color?.text || '#00d2ff' }"
+              :style="{ backgroundColor: opt.color?.dot || opt.color?.text || 'var(--primary)' }"
             ></span>
 
             <!-- Label -->
@@ -216,7 +216,7 @@ const singleItemLabel = computed(() => {
 })
 
 const singleItemColor = computed(() => {
-  return singleItem.value?.color?.dot || singleItem.value?.color?.text || '#00d2ff'
+  return singleItem.value?.color?.dot || singleItem.value?.color?.text || 'var(--primary)'
 })
 
 const summaryText = computed(() => {
@@ -306,17 +306,21 @@ onBeforeUnmount(() => {
   min-width: 175px;
 }
 
+.multi-select-dropdown.is-open {
+  z-index: 1200;
+}
+
 .ms-trigger-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
   gap: 0.5rem;
-  background: var(--bg-input, rgba(10, 20, 36, 0.7));
-  border: 1px solid var(--border-card, rgba(0, 210, 255, 0.12));
-  border-radius: var(--radius-md, 12px);
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
   padding: 0.65rem 0.9rem;
-  color: var(--text-main, #f8fafc);
+  color: var(--text-main);
   font-family: var(--font-sans);
   font-size: 0.85rem;
   cursor: pointer;
@@ -330,18 +334,18 @@ onBeforeUnmount(() => {
 }
 
 .ms-trigger-btn:hover {
-  border-color: rgba(0, 210, 255, 0.35);
-  background: rgba(14, 28, 50, 0.85);
+  border-color: var(--border-active);
+  background: var(--bg-surface-1);
 }
 
 .multi-select-dropdown.is-open .ms-trigger-btn,
 .multi-select-dropdown.is-active .ms-trigger-btn {
-  border-color: var(--primary, #00d2ff);
-  box-shadow: 0 0 0 2px rgba(0, 210, 255, 0.2);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-light);
 }
 
 .multi-select-dropdown.is-active .ms-trigger-btn {
-  background: rgba(0, 210, 255, 0.06);
+  background: var(--bg-surface-2);
 }
 
 .ms-trigger-left {
@@ -354,7 +358,7 @@ onBeforeUnmount(() => {
 }
 
 .ms-placeholder {
-  color: var(--text-secondary, #94a3b8);
+  color: var(--text-secondary);
   font-size: 0.84rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -370,13 +374,13 @@ onBeforeUnmount(() => {
 .ms-pill-dot {
   width: 7px;
   height: 7px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   flex-shrink: 0;
 }
 
 .ms-pill-text {
   font-weight: 600;
-  color: var(--text-main, #f8fafc);
+  color: var(--text-main);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -389,18 +393,18 @@ onBeforeUnmount(() => {
 }
 
 .ms-count-badge {
-  background: var(--gradient-brand, linear-gradient(135deg, #00d2ff 0%, #0066ff 100%));
-  color: #fff;
+  background: var(--primary);
+  color: var(--text-inverse);
   font-weight: 700;
   font-size: 0.7rem;
   padding: 0.15rem 0.45rem;
-  border-radius: 9999px;
+  border-radius: var(--radius-full);
   line-height: 1;
 }
 
 .ms-multi-text {
   font-weight: 600;
-  color: var(--text-main, #f8fafc);
+  color: var(--text-main);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -418,19 +422,19 @@ onBeforeUnmount(() => {
   justify-content: center;
   width: 17px;
   height: 17px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-3);
   color: var(--text-secondary);
   transition: all 0.15s;
 }
 
 .ms-clear-btn:hover {
-  background: rgba(244, 63, 94, 0.3);
-  color: #f43f5e;
+  background: var(--rose-soft);
+  color: var(--rose-text);
 }
 
 .ms-chevron {
-  color: var(--text-muted, #64748b);
+  color: var(--text-muted);
   transition: transform 0.2s ease;
 }
 
@@ -443,16 +447,22 @@ onBeforeUnmount(() => {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  z-index: 100;
+  z-index: 1200;
   min-width: 250px;
   max-width: 320px;
   width: max-content;
   padding: 0.8rem;
-  background: #091322 !important;
-  border: 1px solid rgba(0, 210, 255, 0.25) !important;
-  border-radius: var(--radius-lg, 16px);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.75), 0 0 20px rgba(0, 210, 255, 0.15);
-  backdrop-filter: blur(20px);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.ms-menu-card:hover {
+  border-color: var(--border-default);
+  box-shadow: var(--shadow-popover);
 }
 
 .ms-menu-header {
@@ -460,7 +470,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   padding-bottom: 0.6rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid var(--border-subtle);
   margin-bottom: 0.6rem;
 }
 
@@ -486,7 +496,7 @@ onBeforeUnmount(() => {
   border: none;
   font-size: 0.72rem;
   font-weight: 600;
-  color: var(--primary, #00d2ff);
+  color: var(--primary);
   cursor: pointer;
   padding: 0;
   transition: opacity 0.15s;
@@ -522,19 +532,19 @@ onBeforeUnmount(() => {
 
 .ms-search-input {
   width: 100%;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius-sm, 8px);
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
   padding: 0.4rem 1.6rem 0.4rem 1.8rem;
   font-size: 0.78rem;
-  color: #fff;
+  color: var(--text-main);
   outline: none;
   transition: border-color 0.15s;
 }
 
 .ms-search-input:focus {
-  border-color: var(--primary, #00d2ff);
-  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--primary);
+  background: var(--bg-surface-1);
 }
 
 .ms-search-clear {
@@ -568,47 +578,47 @@ onBeforeUnmount(() => {
 }
 
 .ms-option-item:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--bg-surface-3);
 }
 
 .ms-option-item.is-selected {
-  background: rgba(0, 210, 255, 0.12);
+  background: var(--primary-soft);
 }
 
 .ms-checkbox {
   width: 16px;
   height: 16px;
   border-radius: 4px;
-  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  border: 1.5px solid var(--border-default);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--bg-inset);
   flex-shrink: 0;
   transition: all 0.15s;
 }
 
 .ms-checkbox.checked {
-  background: var(--primary, #00d2ff);
-  border-color: var(--primary, #00d2ff);
+  background: var(--primary);
+  border-color: var(--primary);
 }
 
 .check-icon {
-  color: #060d19;
+  color: var(--text-inverse);
   stroke-width: 3;
 }
 
 .ms-opt-dot {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   flex-shrink: 0;
 }
 
 .ms-opt-label {
   font-size: 0.825rem;
   font-weight: 500;
-  color: var(--text-main, #f8fafc);
+  color: var(--text-main);
   flex: 1;
   white-space: nowrap;
   overflow: hidden;
@@ -617,13 +627,13 @@ onBeforeUnmount(() => {
 
 .ms-option-item.is-selected .ms-opt-label {
   font-weight: 600;
-  color: #fff;
+  color: var(--text-main);
 }
 
 .ms-opt-count {
   font-size: 0.7rem;
   color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-surface-3);
   padding: 0.1rem 0.35rem;
   border-radius: 4px;
   font-variant-numeric: tabular-nums;
@@ -639,7 +649,7 @@ onBeforeUnmount(() => {
 .ms-menu-footer {
   margin-top: 0.6rem;
   padding-top: 0.5rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   justify-content: flex-end;
 }

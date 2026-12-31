@@ -140,7 +140,7 @@ def compute_cm_commissions(commandes_qs, include_details=True):
             if not matched_meta:
                 continue
 
-            ca_l = float(cmd.quantite * cmd.prix_unitaire)
+            ca_l = float(cmd.sous_total)
             cout_l = float(cmd.quantite * cmd.prix_achat)
             marge_l = ca_l - cout_l
             comm_l = max(0.0, marge_l) * matched_meta['taux']

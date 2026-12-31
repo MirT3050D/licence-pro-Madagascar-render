@@ -1,7 +1,16 @@
 import { ref, computed } from 'vue'
 import apiClient from '../api/client'
 
-const user = ref(JSON.parse(localStorage.getItem('user') || 'null'))
+function loadStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem('user') || 'null')
+  } catch {
+    localStorage.removeItem('user')
+    return null
+  }
+}
+
+const user = ref(loadStoredUser())
 const token = ref(localStorage.getItem('access_token') || null)
 
 export function useAuth() {

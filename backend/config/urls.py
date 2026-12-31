@@ -18,7 +18,6 @@ def home_view(request):
             "produits": "/api/produits/",
             "clients": "/api/clients/",
             "ventes": "/api/ventes/",
-            "ai": "/api/ai/",
             "admin": "/admin/"
         }
     })
@@ -48,7 +47,6 @@ urlpatterns = [
     ])),
     path('api/methodes-paiement/', include(payment_router.urls)),
     path('api/fournisseurs/', include(fournisseur_router.urls)),
-    path('api/ai/', include('ai_assistant.urls')),
 ]
 
 # Media files serving

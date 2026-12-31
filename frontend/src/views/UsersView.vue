@@ -487,7 +487,7 @@ import {
   AlertTriangle,
   RefreshCw,
   X,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import apiClient from '../api/client'
 import { useAuth } from '../composables/useAuth'
 
@@ -612,8 +612,8 @@ async function fetchUsers() {
   loading.value = true
   try {
     const [usersRes, rolesRes] = await Promise.all([
-      apiClient.get('/accounts/users/'),
-      apiClient.get('/accounts/roles/'),
+      apiClient.get('/auth/users/'),
+      apiClient.get('/auth/roles/'),
     ])
     users.value = usersRes.data
     roles.value = rolesRes.data
@@ -657,7 +657,7 @@ async function submitCreateUser() {
       password: createForm.value.password,
       is_active: createForm.value.is_active,
     }
-    await apiClient.post('/accounts/users/', payload)
+    await apiClient.post('/auth/users/', payload)
     actionMessage.value = `Le membre ${payload.prenom} ${payload.nom} a été créé avec succès.`
     showCreateModal.value = false
     await fetchUsers()
@@ -694,7 +694,7 @@ async function submitEditUser() {
       role_id: editForm.value.role_id,
       is_active: editForm.value.is_active,
     }
-    await apiClient.patch(`/accounts/users/${editForm.value.id}/`, payload)
+    await apiClient.patch(`/auth/users/${editForm.value.id}/`, payload)
     actionMessage.value = `Informations de ${payload.prenom} ${payload.nom} mises à jour.`
     showEditModal.value = false
     await fetchUsers()
@@ -720,7 +720,7 @@ async function submitPasswordReset() {
   passwordError.value = ''
 
   try {
-    await apiClient.post(`/accounts/users/${selectedUser.value.id}/reset-password/`, {
+    await apiClient.post(`/auth/users/${selectedUser.value.id}/reset-password/`, {
       password: newPassword.value,
     })
     actionMessage.value = `Mot de passe de ${selectedUser.value.prenom} ${selectedUser.value.nom} mis à jour avec succès.`
@@ -736,7 +736,7 @@ async function submitPasswordReset() {
 async function toggleUserActive(u) {
   if (u.id === currentUser.value?.id) return
   try {
-    const res = await apiClient.post(`/accounts/users/${u.id}/toggle_active/`)
+    const res = await apiClient.post(`/auth/users/${u.id}/toggle_active/`)
     u.is_active = res.data.is_active
     actionMessage.value = res.data.message
     setTimeout(() => { actionMessage.value = '' }, 4000)
@@ -757,7 +757,7 @@ async function confirmDeleteUser() {
   deleteError.value = ''
 
   try {
-    await apiClient.delete(`/accounts/users/${userToDelete.value.id}/`)
+    await apiClient.delete(`/auth/users/${userToDelete.value.id}/`)
     actionMessage.value = `Utilisateur ${userToDelete.value.prenom} ${userToDelete.value.nom} supprimé.`
     showDeleteModal.value = false
     await fetchUsers()

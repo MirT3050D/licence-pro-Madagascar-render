@@ -16,11 +16,12 @@
     "build:electron": "npm run electron:build"
   },
   "dependencies": {
+    "@fontsource/jetbrains-mono": "^6.0.2",
+    "@fontsource/plus-jakarta-sans": "^6.0.2",
     "@lucide/vue": "^1.48.0",
     "axios": "^1.20.0",
     "canvas-confetti": "^1.9.4",
     "chart.js": "^4.5.1",
-    "lucide-vue-next": "^1.0.0",
     "vue": "^3.5.42",
     "vue-chartjs": "^5.3.4",
     "vue-router": "^4.6.4"

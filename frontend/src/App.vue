@@ -1,6 +1,6 @@
 <template>
   <!-- Fullscreen Login Layout -->
-  <div v-if="$route.name === 'login'" class="app-fullscreen">
+  <div v-if="!isAuthenticated || !$route.name || $route.name === 'login'" class="app-fullscreen">
     <router-view />
   </div>
 
@@ -13,20 +13,23 @@
     <div class="main-wrapper">
       <TopNavbar />
 
-      <main class="page-content animate-fade">
+      <main class="page-content">
         <router-view />
       </main>
     </div>
-
-    <!-- Universal Floating AI Assistant Drawer -->
-    <AIAssistantDrawer />
   </div>
+
+  <!-- Global Toast Notifications -->
+  <ToastContainer />
 </template>
 
 <script setup>
 import Sidebar from './components/Sidebar.vue'
 import TopNavbar from './components/TopNavbar.vue'
-import AIAssistantDrawer from './components/AIAssistantDrawer.vue'
+import ToastContainer from './components/ToastContainer.vue'
+import { useAuth } from './composables/useAuth'
+
+const { isAuthenticated } = useAuth()
 </script>
 
 <style scoped>
@@ -52,8 +55,8 @@ import AIAssistantDrawer from './components/AIAssistantDrawer.vue'
 
 .page-content {
   flex: 1;
-  padding: 2rem;
-  max-width: 1400px;
+  padding: 1.25rem 1.75rem 2rem;
+  max-width: 1440px;
   width: 100%;
   margin: 0 auto;
 }

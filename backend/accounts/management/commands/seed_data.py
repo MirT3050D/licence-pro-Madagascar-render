@@ -151,13 +151,15 @@ class Command(BaseCommand):
                     vente=v1,
                     produit=created_prods[0],
                     quantite=2,
-                    prix_unitaire=created_prods[0].prix_actif
+                    prix_unitaire=created_prods[0].prix_actif,
+                    prix_achat=created_prods[0].prix_achat,
                 )
                 Commande.objects.create(
                     vente=v1,
                     produit=created_prods[1],
                     quantite=1,
-                    prix_unitaire=created_prods[1].prix_actif
+                    prix_unitaire=created_prods[1].prix_actif,
+                    prix_achat=created_prods[1].prix_achat,
                 )
 
                 v2 = Vente.objects.create(
@@ -169,7 +171,8 @@ class Command(BaseCommand):
                     vente=v2,
                     produit=created_prods[2],
                     quantite=1,
-                    prix_unitaire=created_prods[2].prix_actif
+                    prix_unitaire=created_prods[2].prix_actif,
+                    prix_achat=created_prods[2].prix_achat,
                 )
 
         self.stdout.write(self.style.SUCCESS("Base de données initialisée avec succès !"))

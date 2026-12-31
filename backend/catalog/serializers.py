@@ -36,19 +36,19 @@ class ProduitSerializer(serializers.ModelSerializer):
         ]
 
     def create(self, validated_data):
-        prix_initial = validated_data.pop('prix_vente', None)
-        if prix_initial is None:
-            prix_initial = validated_data.pop('prix_initial', None)
+        prix_vente = validated_data.pop('prix_vente', None)
+        prix_init = validated_data.pop('prix_initial', None)
+        prix_final = prix_vente if prix_vente is not None else prix_init
         desc_activation = validated_data.pop('description_activation', None)
 
         with transaction.atomic():
             produit = Produit.objects.create(**validated_data)
             
             # Initial active price
-            if prix_initial is not None:
+            if prix_final is not None:
                 Prix.objects.create(
                     produit=produit,
-                    prix=prix_initial,
+                    prix=prix_final,
                     is_active=True
                 )
             
@@ -62,9 +62,9 @@ class ProduitSerializer(serializers.ModelSerializer):
         return produit
 
     def update(self, instance, validated_data):
-        prix_nouveau = validated_data.pop('prix_vente', None)
-        if prix_nouveau is None:
-            prix_nouveau = validated_data.pop('prix_initial', None)
+        prix_vente = validated_data.pop('prix_vente', None)
+        prix_init = validated_data.pop('prix_initial', None)
+        prix_final = prix_vente if prix_vente is not None else prix_init
         desc_activation = validated_data.pop('description_activation', None)
 
         with transaction.atomic():
@@ -74,25 +74,30 @@ class ProduitSerializer(serializers.ModelSerializer):
             instance.save()
 
             # Update active selling price if provided and different
-            if prix_nouveau is not None:
+            if prix_final is not None:
                 current_price = instance.prix_actif
-                if current_price is None or float(current_price) != float(prix_nouveau):
+                if current_price is None or float(current_price) != float(prix_final):
                     Prix.objects.filter(produit=instance, is_active=True).update(
                         is_active=False,
                         updated_at=timezone.now()
                     )
                     Prix.objects.create(
                         produit=instance,
-                        prix=prix_nouveau,
+                        prix=prix_final,
                         is_active=True
                     )
 
-            # Update or create activation guide if provided
+            # Update or create activation guide if provided (safe against duplicate rows)
             if desc_activation is not None:
-                Activation.objects.update_or_create(
-                    produit=instance,
-                    defaults={'description_activation': desc_activation}
-                )
+                existing_activation = Activation.objects.filter(produit=instance).order_by('id').first()
+                if existing_activation:
+                    existing_activation.description_activation = desc_activation
+                    existing_activation.save(update_fields=['description_activation'])
+                else:
+                    Activation.objects.create(
+                        produit=instance,
+                        description_activation=desc_activation
+                    )
 
         # Clear prefetched cache to return fresh relations
         if hasattr(instance, '_prefetched_objects_cache'):

@@ -5,8 +5,21 @@
     </div>
 
     <div class="navbar-right">
+      <!-- Theme Mode Toggle -->
+      <button
+        type="button"
+        class="btn-icon btn-theme-toggle"
+        @click="cycleTheme"
+        :title="themeTitle"
+        :aria-label="themeTitle"
+      >
+        <Moon v-if="themeMode === 'dark'" :size="15" />
+        <Sun v-else-if="themeMode === 'light'" :size="15" />
+        <Monitor v-else :size="15" />
+      </button>
+
       <!-- Cloud Synchronization Button -->
-      <div class="sync-wrapper">
+      <div v-if="remoteConfigured" class="sync-wrapper">
         <button
           type="button"
           class="btn-sync"
@@ -19,7 +32,7 @@
           @click="triggerSync"
           :title="syncTitle"
         >
-          <RefreshCw :size="15" :class="{ 'spin-icon': isSyncing }" />
+          <RefreshCw :size="14" :class="{ 'spin-icon': isSyncing }" />
           <span class="sync-text">{{ isSyncing ? 'Synchronisation...' : 'Synchroniser' }}</span>
           <span class="sync-dot" :class="syncDotClass"></span>
         </button>
@@ -33,22 +46,23 @@
 
       <!-- Role & Permissions Points Badge -->
       <div
+        v-if="!SOLO_MODE"
         class="points-badge"
         :class="{ 'badge-admin': isSuperAdmin, 'badge-cm': isCommunityManager, 'badge-media-buyer': !isSuperAdmin && !isCommunityManager }"
         :title="isSuperAdmin ? 'Permission : Niveau 50 (Admin - Saisie & Gestion totale)' : isCommunityManager ? 'Permission : Niveau 20 (Gestionnaire de Communauté - Commission 20% sur la marge)' : 'Permission : Niveau 10 (Vendeur / Affilié)'"
       >
-        <ShieldCheck v-if="isSuperAdmin" :size="16" class="points-icon" />
-        <Award v-else :size="16" class="points-icon" />
+        <ShieldCheck v-if="isSuperAdmin" :size="15" class="points-icon" />
+        <Award v-else :size="15" class="points-icon" />
         <span class="points-count">{{ user?.role?.point || 0 }} pts</span>
         <span class="points-label">{{ isSuperAdmin ? 'Admin' : isCommunityManager ? 'Gestionnaire de Communauté' : (user?.role?.label || 'Vendeur') }}</span>
       </div>
 
       <!-- Quick Action: New Sale (Reserved for Admin) -->
-      <router-link v-if="isSuperAdmin" to="/ventes?action=nouvelle" class="btn btn-primary btn-sm">
-        <Plus :size="16" />
+      <router-link v-if="isSuperAdmin && route.name !== 'ventes'" to="/ventes?action=nouvelle" class="btn btn-primary btn-sm">
+        <Plus :size="15" />
         <span>Nouvelle Vente</span>
       </router-link>
-      <div v-else class="sales-restricted-badge" title="Seul l'administrateur peut enregistrer de nouvelles ventes">
+      <div v-else-if="!isSuperAdmin && !SOLO_MODE" class="sales-restricted-badge" title="Seul l'administrateur peut enregistrer de nouvelles ventes">
         <Lock :size="13" class="text-primary" />
         <span>Saisie ventes réservée à l'Admin</span>
       </div>
@@ -59,17 +73,27 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { Plus, Award, ShieldCheck, Lock, RefreshCw } from '@lucide/vue'
+import { Plus, Award, ShieldCheck, Lock, RefreshCw, Moon, Sun, Monitor } from '@lucide/vue'
 import { useAuth } from '../composables/useAuth'
+import { useTheme } from '../composables/useTheme'
+import { SOLO_MODE } from '../config'
 import apiClient from '../api/client'
 
 const route = useRoute()
-const { user, isSuperAdmin, isCommunityManager } = useAuth()
+const { user, isAuthenticated, isSuperAdmin, isCommunityManager } = useAuth()
+const { themeMode, cycleTheme } = useTheme()
+
+const themeTitle = computed(() => {
+  if (themeMode.value === 'dark') return 'Thème : Sombre (cliquer pour passer en Clair)'
+  if (themeMode.value === 'light') return 'Thème : Clair (cliquer pour passer en Système)'
+  return 'Thème : Système (cliquer pour passer en Sombre)'
+})
 
 // Sync state
 const isSyncing = ref(false)
 const syncStatus = ref(null) // 'success' | 'error' | null
 const cloudConnected = ref(true)
+const remoteConfigured = ref(false)
 const toastMessage = ref('')
 const toastType = ref('success')
 let toastTimeout = null
@@ -98,8 +122,10 @@ const showToast = (message, type = 'success', duration = 4000) => {
 const checkRemoteStatus = async () => {
   try {
     const res = await apiClient.get('/sync/')
+    remoteConfigured.value = !!res.data?.configured
     cloudConnected.value = !!res.data?.connected
   } catch {
+    remoteConfigured.value = false
     cloudConnected.value = false
   }
 }
@@ -130,117 +156,128 @@ const triggerSync = async () => {
 }
 
 onMounted(() => {
-  checkRemoteStatus()
-})
-
-const pageTitle = computed(() => {
-  switch (route.name) {
-    case 'dashboard': return 'Tableau de bord'
-    case 'ventes': return 'Gestion des Ventes'
-    case 'produits': return 'Catalogue des Produits'
-    case 'clients': return 'Gestion des Clients'
-    case 'profil': return 'Mon Profil'
-    default: return 'Licence Pro'
+  if (isAuthenticated.value) {
+    checkRemoteStatus()
   }
 })
+
+const PAGE_TITLES = {
+  dashboard: 'Tableau de bord',
+  ventes: 'Ventes',
+  produits: 'Produits & Licences',
+  clients: 'Clients',
+  provenances: 'Canaux de provenance',
+  fournisseurs: 'Fournisseurs',
+  paiements: 'Modes de règlement',
+  utilisateurs: 'Équipe & Utilisateurs',
+  profil: 'Mon Profil',
+}
+
+const pageTitle = computed(() => PAGE_TITLES[route.name] || 'Licence Pro')
 </script>
 
 <style scoped>
 .top-navbar {
-  height: 70px;
-  background: rgba(13, 19, 31, 0.6);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  height: var(--navbar-height);
+  background: var(--bg-navbar);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 2rem;
+  padding: 0 1.75rem;
   position: sticky;
   top: 0;
   z-index: 30;
 }
 
+.top-navbar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--brand-accent-bar);
+  pointer-events: none;
+}
+
 .page-title {
-  font-size: 1.25rem;
+  font-size: 1.05rem;
   font-weight: 700;
   letter-spacing: -0.02em;
+  color: var(--text-main);
 }
 
 .navbar-right {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
+  gap: 0.75rem;
+}
+
+.btn-theme-toggle {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-1);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+}
+
+.btn-theme-toggle:hover:not(:disabled) {
+  background: var(--bg-surface-2);
+  border-color: var(--border-strong);
+  color: var(--text-main);
 }
 
 .points-badge {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 0.85rem;
-  border-radius: 9999px;
-  font-size: 0.825rem;
-  font-weight: 700;
-  transition: all 0.2s ease;
+  gap: 0.45rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: var(--radius-full);
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .badge-admin {
-  background: rgba(0, 210, 255, 0.12);
-  border: 1px solid rgba(0, 210, 255, 0.4);
-  color: #00d2ff;
-  box-shadow: 0 0 15px rgba(0, 210, 255, 0.18);
-}
-
-.badge-admin .points-icon {
-  color: #00d2ff;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-hover);
 }
 
 .badge-media-buyer {
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  color: #10b981;
-  box-shadow: 0 0 15px rgba(16, 185, 129, 0.15);
-}
-
-.badge-media-buyer .points-icon {
-  color: #10b981;
+  background: var(--emerald-soft);
+  border: 1px solid var(--emerald-border);
+  color: var(--emerald-text);
 }
 
 .badge-cm {
-  background: rgba(99, 102, 241, 0.15);
-  border: 1px solid rgba(99, 102, 241, 0.4);
-  color: #818cf8;
-  box-shadow: 0 0 15px rgba(99, 102, 241, 0.2);
-}
-
-.badge-cm .points-icon {
-  color: #818cf8;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  color: var(--amber-text);
 }
 
 .points-label {
-  font-size: 0.725rem;
+  font-size: 0.7rem;
   opacity: 0.85;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  padding-left: 0.25rem;
+  padding-left: 0.35rem;
   border-left: 1px solid currentColor;
 }
 
 .sales-restricted-badge {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.4rem 0.85rem;
-  border-radius: var(--radius-md);
-  background: rgba(13, 22, 41, 0.6);
-  border: 1px dashed rgba(255, 255, 255, 0.15);
-  font-size: 0.775rem;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-1);
+  border: 1px dashed var(--border-default);
+  font-size: 0.76rem;
   color: var(--text-muted);
-}
-
-.btn-sm {
-  padding: 0.5rem 1rem;
-  font-size: 0.825rem;
 }
 
 /* Synchronization Button & Status */
@@ -251,44 +288,35 @@ const pageTitle = computed(() => {
 }
 
 .btn-sync {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.42rem 0.85rem;
-  border-radius: var(--radius-md, 8px);
-  background: rgba(30, 41, 59, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #e2e8f0;
-  font-size: 0.825rem;
+  gap: 0.45rem;
+  height: 32px;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-1);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
 
 .btn-sync:hover:not(:disabled) {
-  background: rgba(51, 65, 85, 0.85);
-  border-color: rgba(0, 210, 255, 0.4);
-  color: #ffffff;
-  box-shadow: 0 0 12px rgba(0, 210, 255, 0.2);
+  background: var(--bg-surface-2);
+  border-color: var(--border-strong);
+  color: var(--text-main);
 }
 
 .btn-sync:disabled {
-  opacity: 0.75;
+  opacity: 0.7;
   cursor: not-allowed;
 }
 
-.spin-icon {
-  animation: spin 1s linear infinite;
-  color: #00d2ff;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+.btn-sync .spin-icon {
+  color: var(--primary-hover);
 }
 
 .sync-dot {
@@ -296,69 +324,63 @@ const pageTitle = computed(() => {
   height: 7px;
   border-radius: 50%;
   display: inline-block;
-  transition: all 0.25s ease;
 }
 
 .dot-idle {
-  background: #10b981;
-  box-shadow: 0 0 6px #10b981;
+  background: var(--emerald);
 }
 
 .dot-syncing {
-  background: #00d2ff;
-  box-shadow: 0 0 8px #00d2ff;
+  background: var(--primary);
 }
 
 .dot-success {
-  background: #10b981;
-  box-shadow: 0 0 8px #10b981;
+  background: var(--emerald);
 }
 
 .dot-error {
-  background: #ef4444;
-  box-shadow: 0 0 8px #ef4444;
+  background: var(--rose);
 }
 
 .dot-offline {
-  background: #64748b;
+  background: var(--text-muted);
 }
 
 .sync-toast {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 8px);
   right: 0;
-  min-width: 260px;
-  max-width: 380px;
-  padding: 0.65rem 1rem;
-  border-radius: 8px;
-  font-size: 0.8rem;
+  min-width: 240px;
+  max-width: 360px;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
   font-weight: 500;
   line-height: 1.4;
   z-index: 100;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-popover);
 }
 
 .sync-toast.success {
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.4);
-  color: #34d399;
+  background: var(--bg-surface-1);
+  border: 1px solid var(--emerald-border);
+  color: var(--emerald-text);
 }
 
 .sync-toast.error {
-  background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(239, 68, 68, 0.4);
-  color: #f87171;
+  background: var(--bg-surface-1);
+  border: 1px solid var(--rose-border);
+  color: var(--rose-text);
 }
 
 .toast-fade-enter-active,
 .toast-fade-leave-active {
-  transition: all 0.25s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 .toast-fade-enter-from,
 .toast-fade-leave-to {
   opacity: 0;
-  transform: translateY(-6px);
+  transform: translateY(-4px);
 }
 </style>

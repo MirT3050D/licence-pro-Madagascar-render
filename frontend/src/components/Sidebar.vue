@@ -15,55 +15,59 @@
 
     <!-- Navigation Menu -->
     <nav class="sidebar-nav">
-      <div class="nav-section-title">MENU PRINCIPAL</div>
-      
+      <div class="nav-section-title">ACTIVITÉ</div>
+
       <router-link to="/" class="nav-item" :class="{ active: $route.path === '/' }">
-        <LayoutDashboard :size="20" />
+        <LayoutDashboard :size="17" />
         <span>Tableau de bord</span>
       </router-link>
 
       <router-link to="/ventes" class="nav-item" :class="{ active: $route.path.startsWith('/ventes') }">
-        <ShoppingCart :size="20" />
+        <ShoppingCart :size="17" />
         <span>Ventes</span>
       </router-link>
 
       <router-link to="/produits" class="nav-item" :class="{ active: $route.path.startsWith('/produits') }">
-        <Package :size="20" />
+        <Package :size="17" />
         <span>Produits & Licences</span>
       </router-link>
 
       <router-link to="/clients" class="nav-item" :class="{ active: $route.path.startsWith('/clients') }">
-        <Users :size="20" />
+        <Users :size="17" />
         <span>Clients</span>
       </router-link>
 
+      <div class="nav-section-title">CONFIGURATION</div>
+
       <router-link to="/provenances" class="nav-item" :class="{ active: $route.path.startsWith('/provenances') }">
-        <Share2 :size="20" />
-        <span>Canaux de Provenance</span>
+        <Share2 :size="17" />
+        <span>Canaux de provenance</span>
       </router-link>
 
       <router-link to="/fournisseurs" class="nav-item" :class="{ active: $route.path.startsWith('/fournisseurs') }">
-        <Truck :size="20" />
+        <Truck :size="17" />
         <span>Fournisseurs</span>
       </router-link>
 
       <router-link to="/paiements" class="nav-item" :class="{ active: $route.path.startsWith('/paiements') }">
-        <CreditCard :size="20" />
+        <CreditCard :size="17" />
         <span>Modes de règlement</span>
       </router-link>
 
-      <div v-if="isSuperAdmin" class="nav-section-title">ADMINISTRATION</div>
+      <template v-if="!SOLO_MODE && isSuperAdmin">
+        <div class="nav-section-title">ADMINISTRATION</div>
 
-      <router-link v-if="isSuperAdmin" to="/utilisateurs" class="nav-item" :class="{ active: $route.path.startsWith('/utilisateurs') }">
-        <UserCheck :size="20" />
-        <span>Équipe & Utilisateurs</span>
-      </router-link>
+        <router-link to="/utilisateurs" class="nav-item" :class="{ active: $route.path.startsWith('/utilisateurs') }">
+          <UserCheck :size="17" />
+          <span>Équipe & Utilisateurs</span>
+        </router-link>
+      </template>
 
-      <div class="nav-section-title">COMPTE & PERFORMANCE</div>
+      <div class="nav-section-title">COMPTE</div>
 
       <router-link to="/profil" class="nav-item" :class="{ active: $route.path.startsWith('/profil') }">
-        <User :size="20" />
-        <span>Mon Profil & Permissions</span>
+        <User :size="17" />
+        <span>Mon Profil</span>
       </router-link>
     </nav>
 
@@ -75,12 +79,13 @@
         </div>
         <div class="user-details">
           <div class="user-name">{{ user?.prenom }} {{ user?.nom }}</div>
-          <div class="user-role">{{ user?.role?.label || 'Utilisateur' }} ({{ user?.role?.point || 0 }} pts)</div>
+          <div v-if="SOLO_MODE" class="user-role">Admin · Solo</div>
+          <div v-else class="user-role">{{ user?.role?.label || 'Utilisateur' }} ({{ user?.role?.point || 0 }} pts)</div>
         </div>
       </div>
 
-      <button @click="handleLogout" class="btn-logout" title="Déconnexion">
-        <LogOut :size="18" />
+      <button @click="handleLogout" class="btn-logout" title="Déconnexion" aria-label="Déconnexion">
+        <LogOut :size="16" />
       </button>
     </div>
   </aside>
@@ -100,9 +105,9 @@ import {
   Share2,
   Truck,
   UserCheck,
-  Receipt,
 } from '@lucide/vue'
 import { useAuth } from '../composables/useAuth'
+import { SOLO_MODE } from '../config'
 
 const router = useRouter()
 const { user, logout, isSuperAdmin } = useAuth()
@@ -122,9 +127,10 @@ function handleLogout() {
 
 <style scoped>
 .sidebar {
-  width: 260px;
-  background-color: var(--bg-sidebar);
-  border-right: 1px solid var(--border-subtle);
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-border);
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -135,34 +141,30 @@ function handleLogout() {
 }
 
 .sidebar-header {
-  padding: 1.5rem 1.25rem;
-  border-bottom: 1px solid var(--border-subtle);
+  height: var(--navbar-height);
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--sidebar-border);
+  display: flex;
+  align-items: center;
 }
 
 .brand-logo {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
 .logo-img-box {
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0, 210, 255, 0.2) 0%, rgba(6, 13, 25, 0.9) 100%);
+  background: #07152B;
   border: 1.5px solid rgba(0, 210, 255, 0.45);
-  box-shadow: 0 0 16px rgba(0, 210, 255, 0.35);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   flex-shrink: 0;
-  transition: transform var(--transition-normal), box-shadow var(--transition-normal);
-}
-
-.brand-logo:hover .logo-img-box {
-  transform: scale(1.08) rotate(4deg);
-  box-shadow: 0 0 24px rgba(0, 210, 255, 0.6);
 }
 
 .sidebar-logo-img {
@@ -171,91 +173,115 @@ function handleLogout() {
   object-fit: contain;
 }
 
+.logo-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
 .brand-title {
-  font-weight: 800;
-  font-size: 1.05rem;
-  display: block;
+  font-weight: 700;
+  font-size: 0.9rem;
   letter-spacing: -0.02em;
-  background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--sidebar-text);
 }
 
 .brand-subtitle {
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: var(--primary);
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--sidebar-brand-sub);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .sidebar-nav {
   flex: 1;
-  padding: 1.25rem 0.85rem;
+  padding: 0.75rem 0.65rem;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.15rem;
   overflow-y: auto;
 }
 
 .nav-section-title {
-  font-size: 0.675rem;
+  font-size: 0.64rem;
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--sidebar-text-muted);
   letter-spacing: 0.08em;
-  padding: 0.75rem 0.75rem 0.35rem;
+  padding: 0.85rem 0.65rem 0.3rem;
+}
+
+.nav-section-title:first-child {
+  padding-top: 0.25rem;
 }
 
 .nav-item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.85rem;
-  padding: 0.7rem 0.9rem;
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
-  font-size: 0.875rem;
+  gap: 0.65rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-sm);
+  color: var(--sidebar-text-secondary);
+  font-size: 0.835rem;
   font-weight: 500;
   text-decoration: none;
-  transition: all var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
 .nav-item:hover {
-  color: var(--text-main);
-  background: rgba(255, 255, 255, 0.04);
+  color: var(--sidebar-text);
+  background: var(--sidebar-hover-bg);
 }
 
 .nav-item.active {
-  color: #ffffff;
-  background: var(--primary-light);
+  color: var(--sidebar-active-text);
+  background: var(--sidebar-active-bg);
   font-weight: 600;
-  border: 1px solid rgba(99, 102, 241, 0.3);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15);
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brand-indicator-v);
+}
+
+.nav-item.active svg {
+  color: var(--sidebar-active-text);
 }
 
 .sidebar-footer {
-  padding: 1rem 1.25rem;
-  border-top: 1px solid var(--border-subtle);
+  padding: 0.75rem 0.85rem;
+  border-top: 1px solid var(--sidebar-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: rgba(10, 15, 26, 0.6);
+  gap: 0.5rem;
+  background: var(--sidebar-footer-bg);
 }
 
 .user-brief {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
+  min-width: 0;
   overflow: hidden;
 }
 
 .user-avatar {
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-  color: white;
+  background: var(--sidebar-active-bg);
+  border: 1px solid rgba(0, 210, 255, 0.35);
+  color: var(--sidebar-active-text);
   font-weight: 700;
-  font-size: 0.825rem;
+  font-size: 0.75rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -263,38 +289,44 @@ function handleLogout() {
 }
 
 .user-details {
+  min-width: 0;
   overflow: hidden;
 }
 
 .user-name {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  color: var(--text-main);
+  color: var(--sidebar-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .user-role {
-  font-size: 0.725rem;
-  color: var(--text-muted);
+  font-size: 0.7rem;
+  color: var(--sidebar-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .btn-logout {
   background: none;
-  border: none;
-  color: var(--text-muted);
+  border: 1px solid transparent;
+  color: var(--sidebar-text-muted);
   cursor: pointer;
-  padding: 0.4rem;
-  border-radius: var(--radius-sm);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all var(--transition-fast);
+  flex-shrink: 0;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .btn-logout:hover {
-  color: var(--rose);
-  background: var(--rose-bg);
+  color: var(--rose-text);
+  background: var(--rose-soft);
 }
 </style>

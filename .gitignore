@@ -26,3 +26,5 @@ Thumbs.db
 .idea/
 
 App.zip
+backend/backup_2026.json
+*.sqlite3.old

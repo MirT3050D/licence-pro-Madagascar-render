@@ -27,20 +27,10 @@ class UtilisateurSerializer(serializers.ModelSerializer):
             'id', 'nom', 'prenom', 'numero', 'email', 'role', 'role_id',
             'password', 'is_active', 'is_staff', 'is_superuser', 'created_at', 'ventes_count'
         ]
+        read_only_fields = ['id', 'is_staff', 'is_superuser', 'created_at']
 
     def get_ventes_count(self, obj):
         return obj.ventes.count()
-
-
-class UtilisateurSimpleSerializer(serializers.ModelSerializer):
-    role = RoleSerializer(read_only=True)
-
-    class Meta:
-        model = Utilisateur
-        fields = [
-            'id', 'nom', 'prenom', 'numero', 'email', 'role',
-            'is_active', 'is_staff', 'is_superuser'
-        ]
 
     def create(self, validated_data):
         password = validated_data.pop('password', None)
@@ -62,18 +52,29 @@ class UtilisateurSimpleSerializer(serializers.ModelSerializer):
         return instance
 
 
+class UtilisateurSimpleSerializer(serializers.ModelSerializer):
+    role = RoleSerializer(read_only=True)
+
+    class Meta:
+        model = Utilisateur
+        fields = [
+            'id', 'nom', 'prenom', 'numero', 'email', 'role',
+            'is_active', 'is_staff', 'is_superuser'
+        ]
+
+
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     username_field = 'email'
 
     def validate(self, attrs):
         email = attrs.get('email', '').strip()
-        attrs['email'] = email
+        password = attrs.get('password', '')
 
         user = Utilisateur.objects.filter(email__iexact=email).first()
-        if not user:
+        if not user or not user.check_password(password):
             raise serializers.ValidationError({
-                'detail': f"Aucun compte associé à l'adresse '{email}'. Veuillez vérifier votre saisie."
+                'detail': "Email ou mot de passe incorrect."
             })
 
         if not user.is_active:
@@ -81,11 +82,12 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
                 'detail': "Ce compte est en attente d'approbation par l'administrateur. Veuillez contacter votre responsable pour son activation."
             })
 
+        attrs['email'] = user.email
         try:
             data = super().validate(attrs)
         except Exception:
             raise serializers.ValidationError({
-                'detail': "Mot de passe incorrect pour ce compte."
+                'detail': "Email ou mot de passe incorrect."
             })
 
         user_serializer = UtilisateurSerializer(self.user)
@@ -120,10 +122,10 @@ class RegisterSerializer(serializers.ModelSerializer):
         validated_data.pop('password_confirm', None)
         password = validated_data.pop('password')
 
-        # Si aucun administrateur actif n'existe dans le système, le premier compte devient Admin actif
-        has_active_admin = Utilisateur.objects.filter(is_superuser=True, is_active=True).exists()
+        # Si aucun utilisateur n'existe encore dans le système, le premier compte devient Admin actif
+        is_first_user = not Utilisateur.objects.exists()
 
-        if not has_active_admin:
+        if is_first_user:
             role_obj, _ = Role.objects.get_or_create(
                 nom='admin',
                 defaults={'label': 'Administrateur', 'point': 50}

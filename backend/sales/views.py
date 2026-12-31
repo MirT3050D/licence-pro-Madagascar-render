@@ -1,12 +1,13 @@
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from datetime import datetime
 from django.utils import timezone
 from rest_framework import viewsets, permissions, status, exceptions
 from rest_framework.decorators import action
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from django.db.models import Sum, Count, F, DecimalField, ExpressionWrapper, Q, Prefetch
-from django.db.models.functions import TruncDate
+from django.db import transaction
+from django.db.models import Sum, Count, F, DecimalField, ExpressionWrapper, Q, Prefetch, OuterRef, Subquery, Value, Case, When
+from django.db.models.functions import TruncDate, Coalesce
 from .models import MethodePaiement, Fournisseur, Vente, Commande, MediaBuyerCommission, CommunityManagerCommission
 from .cm_utils import ensure_default_cm_rule, get_primary_cm_rule, compute_cm_commissions
 from .serializers import (
@@ -21,10 +22,30 @@ from accounts.models import Utilisateur
 from clients.models import Provenance
 
 
+def _is_sales_admin(user):
+    return bool(
+        user and (
+            user.is_staff or
+            user.is_superuser or
+            (user.role and user.role.point >= 50) or
+            (user.role and user.role.nom == 'admin')
+        )
+    )
+
+
+class IsSalesAdminOrReadOnly(permissions.BasePermission):
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated):
+            return False
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return _is_sales_admin(request.user)
+
+
 class MethodePaiementViewSet(viewsets.ModelViewSet):
     queryset = MethodePaiement.objects.all().prefetch_related('ventes')
     serializer_class = MethodePaiementSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsSalesAdminOrReadOnly]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -65,7 +86,7 @@ class MethodePaiementViewSet(viewsets.ModelViewSet):
 class FournisseurViewSet(viewsets.ModelViewSet):
     queryset = Fournisseur.objects.all().prefetch_related('ventes')
     serializer_class = FournisseurSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsSalesAdminOrReadOnly]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -88,19 +109,86 @@ class FournisseurViewSet(viewsets.ModelViewSet):
 
         return qs.order_by('-is_active', 'nom')
 
+    def _resolve_merge_target(self, source, raw_target_id):
+        if raw_target_id is None or str(raw_target_id).strip() == '' or isinstance(raw_target_id, bool):
+            return None, "Veuillez spécifier un fournisseur cible valide (target_id)."
+        try:
+            target_id = int(str(raw_target_id).strip())
+        except (TypeError, ValueError):
+            return None, "L'identifiant du fournisseur cible est invalide."
+        if target_id == source.id:
+            return None, "Impossible de fusionner un fournisseur avec lui-même."
+        target = Fournisseur.objects.filter(pk=target_id).first()
+        if not target:
+            return None, "Fournisseur cible introuvable."
+        return target, None
+
+    def _merge_fournisseur_into(self, source, target):
+        with transaction.atomic():
+            reassigned_ventes = Vente.objects.filter(fournisseur=source).update(fournisseur=target)
+            reassigned_commandes = Commande.objects.filter(fournisseur=source).update(fournisseur=target)
+
+            updated_fields = []
+            for field in ('contact', 'site_web', 'notes'):
+                target_val = getattr(target, field)
+                source_val = getattr(source, field)
+                if (not target_val or not str(target_val).strip()) and (source_val and str(source_val).strip()):
+                    setattr(target, field, source_val)
+                    updated_fields.append(field)
+            if updated_fields:
+                target.save(update_fields=updated_fields)
+
+            source.delete()
+        return reassigned_ventes, reassigned_commandes
+
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
+        reassign_to = request.query_params.get('reassign_to')
+        if reassign_to is None and isinstance(request.data, dict):
+            reassign_to = request.data.get('reassign_to')
+
+        if reassign_to is not None and str(reassign_to).strip() != '':
+            target, err = self._resolve_merge_target(instance, reassign_to)
+            if err:
+                return Response({'error': err}, status=status.HTTP_400_BAD_REQUEST)
+            self._merge_fournisseur_into(instance, target)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
         ventes_count = Vente.objects.filter(
             Q(fournisseur=instance) | Q(commandes__fournisseur=instance)
         ).distinct().count()
         if ventes_count > 0:
             return Response(
                 {
-                    'error': f"Impossible de supprimer le fournisseur « {instance.nom} » car il est rattaché à {ventes_count} vente(s). Vous pouvez le désactiver à la place."
+                    'error': (
+                        f"Impossible de supprimer le fournisseur « {instance.nom} » car il est rattaché à {ventes_count} vente(s). "
+                        "Vous pouvez le fusionner/réassigner vers un autre fournisseur ou le désactiver à la place."
+                    )
                 },
                 status=status.HTTP_400_BAD_REQUEST
             )
         return super().destroy(request, *args, **kwargs)
+
+    @action(detail=True, methods=['post'], url_path='merge')
+    def merge(self, request, pk=None):
+        source = self.get_object()
+        target_id = request.data.get('target_id') if isinstance(request.data, dict) else None
+        target, err = self._resolve_merge_target(source, target_id)
+        if err:
+            return Response({'error': err}, status=status.HTTP_400_BAD_REQUEST)
+
+        source_nom = source.nom
+        reassigned_ventes, reassigned_commandes = self._merge_fournisseur_into(source, target)
+        return Response(
+            {
+                'status': 'success',
+                'message': f"« {source_nom} » a été fusionné vers « {target.nom} ».",
+                'merged_into': FournisseurSerializer(target).data,
+                'reassigned_ventes': reassigned_ventes,
+                'reassigned_commandes': reassigned_commandes,
+            },
+            status=status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=['post'], url_path='toggle-active')
     def toggle_active(self, request, pk=None):
@@ -108,17 +196,6 @@ class FournisseurViewSet(viewsets.ModelViewSet):
         instance.is_active = not instance.is_active
         instance.save(update_fields=['is_active'])
         return Response(self.get_serializer(instance).data)
-
-
-def _is_sales_admin(user):
-    return bool(
-        user and (
-            user.is_staff or
-            user.is_superuser or
-            (user.role and user.role.point >= 50) or
-            (user.role and user.role.nom == 'admin')
-        )
-    )
 
 
 class CommunityManagerCommissionConfigView(APIView):
@@ -266,6 +343,52 @@ def parse_id_list(query_params, *keys):
     return list(dict.fromkeys(ids))
 
 
+def _parse_decimal_param(raw):
+    if raw is None:
+        return None
+    s = str(raw).strip()
+    if not s:
+        return None
+    try:
+        value = Decimal(s)
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+    if not value.is_finite():
+        return None
+    return value
+
+
+def _annotate_vente_total(qs):
+    total_field = DecimalField(max_digits=14, decimal_places=2)
+    zero = Value(Decimal('0.00'), output_field=total_field)
+    line_net_expr = ExpressionWrapper(
+        F('quantite') * F('prix_unitaire') - Coalesce(F('remise_montant'), zero, output_field=total_field),
+        output_field=total_field,
+    )
+    total_subquery = (
+        Commande.objects.filter(vente_id=OuterRef('pk'))
+        .values('vente_id')
+        .annotate(s=Sum(line_net_expr, output_field=total_field))
+        .values('s')
+    )
+    lines_total = Coalesce(
+        Subquery(total_subquery, output_field=total_field),
+        zero,
+        output_field=total_field,
+    )
+    vente_remise = Coalesce(F('remise_montant'), zero, output_field=total_field)
+    net_total_expr = ExpressionWrapper(lines_total - vente_remise, output_field=total_field)
+    return qs.annotate(
+        _net_total_raw=net_total_expr,
+    ).annotate(
+        total_calc=Case(
+            When(_net_total_raw__lt=Decimal('0.00'), then=zero),
+            default=F('_net_total_raw'),
+            output_field=total_field,
+        )
+    )
+
+
 class VenteViewSet(viewsets.ModelViewSet):
     queryset = Vente.objects.all().select_related(
         'client', 'client__provenance', 'user_affilie', 'user_affilie__role', 'methode_paiement', 'fournisseur'
@@ -321,10 +444,16 @@ class VenteViewSet(viewsets.ModelViewSet):
                 Q(fournisseur_id__in=fournisseur_ids) |
                 Q(commandes__fournisseur_id__in=fournisseur_ids)
             ).distinct()
-        if montant_min:
-            qs = qs.filter(total__gte=montant_min)
-        if montant_max:
-            qs = qs.filter(total__lte=montant_max)
+        min_val = _parse_decimal_param(montant_min)
+        max_val = _parse_decimal_param(montant_max)
+        ordering = self.request.query_params.get('ordering')
+
+        if min_val is not None or max_val is not None or ordering in ('total', '-total'):
+            qs = _annotate_vente_total(qs)
+        if min_val is not None:
+            qs = qs.filter(total_calc__gte=min_val)
+        if max_val is not None:
+            qs = qs.filter(total_calc__lte=max_val)
         if search:
             search = search.strip()
             qs = qs.filter(
@@ -338,8 +467,11 @@ class VenteViewSet(viewsets.ModelViewSet):
                 Q(id__icontains=search)
             ).distinct()
 
-        ordering = self.request.query_params.get('ordering')
         if ordering:
+            ordering_map = {
+                'total': 'total_calc',
+                '-total': '-total_calc',
+            }
             allowed = [
                 'date', '-date',
                 'total', '-total',
@@ -353,7 +485,7 @@ class VenteViewSet(viewsets.ModelViewSet):
                 'numero_commande_fournisseur', '-numero_commande_fournisseur'
             ]
             if ordering in allowed:
-                return qs.order_by(ordering)
+                return qs.order_by(ordering_map.get(ordering, ordering))
 
         return qs.order_by('-date')
 
@@ -485,12 +617,15 @@ class DashboardView(APIView):
                 Q(fournisseur_id__in=fournisseur_ids) |
                 Q(vente__fournisseur_id__in=fournisseur_ids)
             )
-        if montant_min:
-            ventes_qs = ventes_qs.filter(total__gte=montant_min)
-            commandes_qs = commandes_qs.filter(vente__total__gte=montant_min)
-        if montant_max:
-            ventes_qs = ventes_qs.filter(total__lte=montant_max)
-            commandes_qs = commandes_qs.filter(vente__total__lte=montant_max)
+        min_val = _parse_decimal_param(montant_min)
+        max_val = _parse_decimal_param(montant_max)
+        if min_val is not None or max_val is not None:
+            ventes_qs = _annotate_vente_total(ventes_qs)
+            if min_val is not None:
+                ventes_qs = ventes_qs.filter(total_calc__gte=min_val)
+            if max_val is not None:
+                ventes_qs = ventes_qs.filter(total_calc__lte=max_val)
+            commandes_qs = commandes_qs.filter(vente_id__in=ventes_qs.values('id'))
 
         # 1. Total KPI
         total_ventes = ventes_qs.count()
@@ -498,13 +633,36 @@ class DashboardView(APIView):
         ca_total = 0.0
         marge_nette = 0.0
         quantite_totale = 0
+        line_remises = 0.0
+        filtered_st_by_vente = {}
 
         for cmd in commandes_qs:
-            st = float(cmd.quantite * cmd.prix_unitaire)
+            st = float(cmd.sous_total)
             cout = float(cmd.quantite * cmd.prix_achat)
             ca_total += st
             marge_nette += (st - cout)
             quantite_totale += cmd.quantite
+            line_remises += float(cmd.remise_montant or 0)
+            filtered_st_by_vente[cmd.vente_id] = filtered_st_by_vente.get(cmd.vente_id, 0.0) + st
+
+        order_remises = 0.0
+        vendor_order_remises = {}
+        for vente in ventes_qs.filter(remise_montant__gt=0):
+            v_rem = float(vente.remise_montant or 0)
+            if not produit_ids:
+                alloc = v_rem
+            else:
+                full_st = sum(float(c.sous_total) for c in vente.commandes.all())
+                filt_st = filtered_st_by_vente.get(vente.id, 0.0)
+                alloc = v_rem * (filt_st / full_st) if full_st > 0 else 0.0
+            order_remises += alloc
+            ca_total -= alloc
+            marge_nette -= alloc
+            vendor_order_remises[vente.user_affilie_id] = vendor_order_remises.get(vente.user_affilie_id, 0.0) + alloc
+
+        ca_total = round(max(0.0, ca_total), 2)
+        marge_nette = round(marge_nette, 2)
+        total_remises = round(line_remises + order_remises, 2)
 
         # 2. Évolution des ventes par jour
         evolution_ventes = (
@@ -522,11 +680,22 @@ class DashboardView(APIView):
         )
 
         # 4. Top 5 produits les plus vendus
+        line_net_field = DecimalField(max_digits=14, decimal_places=2)
         top_produits = (
             commandes_qs.values('produit__id', 'produit__nom')
             .annotate(
                 total_quantite=Sum('quantite'),
-                total_ca=Sum(F('quantite') * F('prix_unitaire'), output_field=DecimalField())
+                total_ca=Sum(
+                    ExpressionWrapper(
+                        F('quantite') * F('prix_unitaire') - Coalesce(
+                            F('remise_montant'),
+                            Value(Decimal('0.00')),
+                            output_field=line_net_field,
+                        ),
+                        output_field=line_net_field,
+                    ),
+                    output_field=line_net_field,
+                )
             )
             .order_by('-total_quantite')[:5]
         )
@@ -537,16 +706,20 @@ class DashboardView(APIView):
             vendeurs_qs = vendeurs_qs.filter(id__in=vendeur_ids)
 
         ventes_par_vendeur = {}
-        for vnt in ventes_qs.prefetch_related('commandes'):
-            v_id = vnt.user_affilie_id
+        for cmd in commandes_qs:
+            v_id = cmd.vente.user_affilie_id
             if v_id not in ventes_par_vendeur:
-                ventes_par_vendeur[v_id] = {'count': 0, 'ca': 0.0}
-            ventes_par_vendeur[v_id]['count'] += 1
-            ventes_par_vendeur[v_id]['ca'] += sum(float(cmd.quantite * cmd.prix_unitaire) for cmd in vnt.commandes.all())
+                ventes_par_vendeur[v_id] = {'vente_ids': set(), 'ca': 0.0}
+            ventes_par_vendeur[v_id]['vente_ids'].add(cmd.vente_id)
+            ventes_par_vendeur[v_id]['ca'] += float(cmd.sous_total)
+
+        for v_id, rem_alloc in vendor_order_remises.items():
+            if v_id in ventes_par_vendeur:
+                ventes_par_vendeur[v_id]['ca'] = max(0.0, round(ventes_par_vendeur[v_id]['ca'] - rem_alloc, 2))
 
         classement_vendeurs = []
         for v in vendeurs_qs:
-            v_stats = ventes_par_vendeur.get(v.id, {'count': 0, 'ca': 0.0})
+            v_stats = ventes_par_vendeur.get(v.id, {'vente_ids': set(), 'ca': 0.0})
             pts = v.role.point if v.role else 0
             classement_vendeurs.append({
                 'id': v.id,
@@ -554,8 +727,8 @@ class DashboardView(APIView):
                 'email': v.email,
                 'role': v.role.label if v.role else 'Sans rôle',
                 'points': pts,
-                'nombre_ventes': v_stats['count'],
-                'chiffre_affaires': v_stats['ca']
+                'nombre_ventes': len(v_stats['vente_ids']),
+                'chiffre_affaires': round(v_stats['ca'], 2)
             })
 
         classement_vendeurs.sort(key=lambda x: (x['chiffre_affaires'], x['points'], x['nombre_ventes']), reverse=True)
@@ -617,7 +790,7 @@ class DashboardView(APIView):
         cumul_recouvrement = 0.0
 
         for cmd in mb_commandes:
-            ca_l = float(cmd.quantite * cmd.prix_unitaire)
+            ca_l = float(cmd.sous_total)
             cout_l = float(cmd.quantite * cmd.prix_achat)
             benef_l = ca_l - cout_l
 
@@ -743,9 +916,10 @@ class DashboardView(APIView):
                 'taux_revenu_net': taux_revenu_net,
             }
 
-        # Adapter les KPIs généraux si l'utilisateur est Gestionnaire de Communauté
+        # Adapter les KPIs généraux selon le rôle de l'utilisateur
+        can_see_finance = is_admin or is_cm
         kpis_ca = commission_cm_data['ca_eligible'] if is_cm else ca_total
-        kpis_marge = commission_cm_data['marge_eligible'] if is_cm else marge_nette
+        kpis_marge = commission_cm_data['marge_eligible'] if is_cm else (marge_nette if is_admin else 0.0)
         kpis_ventes = commission_cm_data['nb_ventes'] if is_cm else total_ventes
         kpis_articles = commission_cm_data['nb_articles'] if is_cm else quantite_totale
         kpis_net = comm_cm_val if is_cm else (revenu_net if is_admin else 0.0)
@@ -754,18 +928,20 @@ class DashboardView(APIView):
             'kpis': {
                 'chiffre_affaires': kpis_ca,
                 'marge_nette': kpis_marge,
-                'commission_cm': comm_cm_val,
-                'commission_media_buyer': comm_mb_val,
+                'commission_cm': comm_cm_val if can_see_finance else 0.0,
+                'commission_media_buyer': comm_mb_val if can_see_finance else 0.0,
                 'revenu_net': kpis_net,
                 'nombre_ventes': kpis_ventes,
                 'quantite_totale': kpis_articles,
+                'total_remises': total_remises,
             },
             'is_admin': is_admin,
             'is_cm': is_cm,
             'chiffre_affaires': ca_total,
-            'marge_nette': marge_nette,
-            'commission_cm': commission_cm_data,
-            'commission_media_buyer': commission_media_buyer,
+            'total_remises': total_remises,
+            'marge_nette': marge_nette if can_see_finance else 0.0,
+            'commission_cm': commission_cm_data if can_see_finance else None,
+            'commission_media_buyer': commission_media_buyer if can_see_finance else None,
             'revenu_net': revenu_net if is_admin else (comm_cm_val if is_cm else 0.0),
             'admin_finance': admin_finance,
             'nombre_ventes': total_ventes,
@@ -854,6 +1030,11 @@ class SyncDatabaseView(APIView):
         Déclenche la synchronisation.
         direction: 'both' (défaut), 'pull' (Neon -> Local), 'push' (Local -> Neon)
         """
+        if not _is_sales_admin(request.user):
+            return Response(
+                {"error": "Permission refusée. Seul un administrateur peut déclencher une synchronisation."},
+                status=status.HTTP_403_FORBIDDEN
+            )
         from django.db import connections
         from .management.commands.sync_db import sync_records
 
@@ -917,6 +1098,11 @@ class GoogleSheetSyncView(APIView):
         })
 
     def post(self, request):
+        if not _is_sales_admin(request.user):
+            return Response(
+                {"error": "Permission refusée. Seul un administrateur peut synchroniser vers Google Sheets."},
+                status=status.HTTP_403_FORBIDDEN
+            )
         from .google_sheets import sync_month_to_google_sheet, sync_all_months
 
         year = request.data.get('year')

@@ -18,5 +18,6 @@ urlpatterns = [
     path('register/', RegisterView.as_view(), name='token_register'),
     path('refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('profile/', ProfileView.as_view(), name='user_profile'),
+    path('me/', ProfileView.as_view(), name='user_me'),
     path('', include(router.urls)),
 ]

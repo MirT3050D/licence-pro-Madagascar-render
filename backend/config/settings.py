@@ -18,7 +18,7 @@ load_dotenv(BASE_DIR / '.env')
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-default-change-me-later')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG', 'True').lower() in ('true', '1', 't')
+DEBUG = os.getenv('DEBUG', 'False').lower() in ('true', '1', 't')
 
 ALLOWED_HOSTS = [host.strip() for host in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1,.onrender.com').split(',') if host.strip()]
 
@@ -55,7 +55,6 @@ INSTALLED_APPS = [
     'catalog',
     'clients',
     'sales',
-    'ai_assistant',
 ]
 
 AUTH_USER_MODEL = 'accounts.Utilisateur'
@@ -94,10 +93,9 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-# Uses DATABASE_URL (Neon.tech PostgreSQL) if provided, otherwise falls back to SQLite
-LOCAL_DB_URL = os.getenv('LOCAL_DATABASE_URL', 'postgresql://postgres:admin123@localhost:5432/licence_pro_mada')
+# Uses DATABASE_URL if provided, otherwise defaults to local SQLite
 REMOTE_DB_URL = os.getenv('REMOTE_DATABASE_URL')
-DATABASE_URL = os.getenv('DATABASE_URL', LOCAL_DB_URL)
+DATABASE_URL = os.getenv('DATABASE_URL') or f"sqlite:///{BASE_DIR / 'db.sqlite3'}"
 
 DATABASES = {
     'default': dj_database_url.parse(
@@ -106,6 +104,16 @@ DATABASES = {
         conn_health_checks=True,
     ),
 }
+
+if DATABASES['default'].get('ENGINE') == 'django.db.backends.sqlite3':
+    db_name = DATABASES['default'].get('NAME')
+    if db_name and db_name != ':memory:' and not Path(db_name).is_absolute():
+        DATABASES['default']['NAME'] = str(BASE_DIR / db_name)
+    DATABASES['default']['CONN_MAX_AGE'] = 0
+    DATABASES['default']['OPTIONS'] = {
+        **DATABASES['default'].get('OPTIONS', {}),
+        'timeout': 20,
+    }
 
 if REMOTE_DB_URL:
     DATABASES['remote'] = dj_database_url.parse(
@@ -187,8 +195,20 @@ SIMPLE_JWT = {
 }
 
 # CORS settings (Allows Electron Desktop .exe and Ionic Mobile .apk to connect seamlessly)
-CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        'CORS_ALLOWED_ORIGINS',
+        'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173'
+    ).split(',')
+    if origin.strip()
+]
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r'^file://.*$',
+    r'^null$',
+]
 
 # Intégration Google Sheet Webhook
 GOOGLE_SHEET_WEBHOOK_URL = os.getenv('GOOGLE_SHEET_WEBHOOK_URL', '')

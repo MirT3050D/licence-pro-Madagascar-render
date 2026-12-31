@@ -1,33 +1,205 @@
 <template>
   <div class="dashboard-view">
-    <!-- Header with Title & Refresh -->
-    <div class="dashboard-header">
+    <!-- NON-SOLO HEADER (avoid duplicate H1 below TopNavbar in SOLO_MODE) -->
+    <div v-if="!SOLO_MODE" class="dashboard-header">
       <div>
         <h1 class="text-xl font-bold">Tableau de bord</h1>
         <p class="text-muted text-sm">Performance des ventes et trésorerie en temps réel</p>
       </div>
       <div class="header-actions">
         <button @click="loadDashboard" class="btn btn-secondary btn-sm" :disabled="loading">
-          <RefreshCw :size="16" :class="{ 'spin-icon': loading }" />
+          <RefreshCw :size="15" :class="{ 'spin-icon': loading }" />
           <span>Actualiser</span>
         </button>
       </div>
     </div>
 
-    <!-- BARRE DE FILTRES DU TABLEAU DE BORD -->
-    <div class="dashboard-filter-bar card">
+    <!-- ================================================================
+         ROW 1 — SOLO-FOUNDER COMPACT SINGLE-ROW CONTROLS (~44px)
+         ================================================================ -->
+    <div v-if="SOLO_MODE" class="card solo-toolbar">
+      <div class="solo-toolbar-row">
+        <div class="solo-toolbar-left">
+          <!-- Period Segmented Control -->
+          <div class="dash-period-presets" role="group" aria-label="Période">
+            <button
+              type="button"
+              class="dash-preset-btn"
+              :class="{ active: filters.periode === 'all' }"
+              @click="setPeriodPreset('all')"
+            >
+              Tout
+            </button>
+            <button
+              type="button"
+              class="dash-preset-btn"
+              :class="{ active: filters.periode === 'today' }"
+              @click="setPeriodPreset('today')"
+            >
+              Aujourd'hui
+            </button>
+            <button
+              type="button"
+              class="dash-preset-btn"
+              :class="{ active: filters.periode === '7d' }"
+              @click="setPeriodPreset('7d')"
+            >
+              7 jours
+            </button>
+            <button
+              type="button"
+              class="dash-preset-btn"
+              :class="{ active: filters.periode === 'month' }"
+              @click="setPeriodPreset('month')"
+            >
+              Ce mois
+            </button>
+            <button
+              type="button"
+              class="dash-preset-btn"
+              :class="{ active: filters.periode === 'custom' }"
+              @click="toggleCustomDates"
+              title="Filtrer sur un intervalle de dates personnalisé"
+            >
+              <Calendar :size="12" />
+              <span>Dates</span>
+            </button>
+          </div>
+
+          <!-- Inline Custom Dates -->
+          <div v-if="filters.periode === 'custom'" class="solo-inline-dates">
+            <label for="solo-date-debut" class="solo-date-lbl">Du</label>
+            <input
+              id="solo-date-debut"
+              name="date_debut"
+              v-model="filters.date_debut"
+              @change="onCustomDateChange"
+              type="date"
+              class="form-input solo-date-input"
+            />
+            <label for="solo-date-fin" class="solo-date-lbl">Au</label>
+            <input
+              id="solo-date-fin"
+              name="date_fin"
+              v-model="filters.date_fin"
+              @change="onCustomDateChange"
+              type="date"
+              class="form-input solo-date-input"
+            />
+          </div>
+
+          <!-- Provenances Multi-Select -->
+          <MultiSelectDropdown
+            v-model="filters.provenances"
+            :options="provenanceOptions"
+            label="Provenances"
+            placeholder="Toutes provenances"
+            :icon="Globe"
+            compact
+            @change="loadDashboard"
+          />
+
+          <!-- Règlements Multi-Select -->
+          <MultiSelectDropdown
+            v-model="filters.methodes_paiement"
+            :options="paymentMethodOptions"
+            label="Règlements"
+            placeholder="Tous règlements"
+            :icon="CreditCard"
+            compact
+            @change="loadDashboard"
+          />
+
+          <button
+            v-if="hasActiveFilters"
+            @click="resetFilters"
+            type="button"
+            class="btn btn-ghost btn-sm solo-reset-btn"
+            title="Réinitialiser les filtres"
+          >
+            <RotateCcw :size="13" />
+            <span>Réinitialiser</span>
+          </button>
+        </div>
+
+        <div class="solo-toolbar-right">
+          <button
+            v-if="isSuperAdmin"
+            type="button"
+            class="btn btn-secondary btn-sm"
+            :disabled="isSyncingSheet"
+            @click="syncGoogleSheet"
+            title="Synchroniser les revenus nets vers Google Sheet"
+          >
+            <FileSpreadsheet :size="14" :class="{ 'spin-icon': isSyncingSheet }" />
+            <span>{{ isSyncingSheet ? 'Synchro...' : 'Sync Google Sheet' }}</span>
+          </button>
+          <button
+            type="button"
+            class="btn-icon solo-refresh-btn"
+            :disabled="loading"
+            @click="loadDashboard"
+            title="Actualiser"
+            aria-label="Actualiser le tableau de bord"
+          >
+            <RefreshCw :size="14" :class="{ 'spin-icon': loading }" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Filters Strip (only renders when a filter is active) -->
+      <div v-if="hasActiveFilters" class="dash-active-filters-bar">
+        <span class="text-xs text-muted">Filtres actifs :</span>
+        <span
+          v-for="pId in filters.provenances"
+          :key="'sp-' + pId"
+          class="filter-pill"
+          :style="{
+            borderColor: getProvenanceStyle(getProvenanceLabel(pId)).border,
+            color: getProvenanceStyle(getProvenanceLabel(pId)).text
+          }"
+        >
+          <span class="pill-dot" :style="{ backgroundColor: getProvenanceStyle(getProvenanceLabel(pId)).dot }"></span>
+          <span>{{ getProvenanceLabel(pId) }}</span>
+          <button type="button" @click="removeProvenanceFilter(pId)" class="pill-remove-btn" aria-label="Retirer ce filtre">
+            <X :size="11" />
+          </button>
+        </span>
+        <span
+          v-for="mId in filters.methodes_paiement"
+          :key="'sm-' + mId"
+          class="filter-pill"
+        >
+          <span>{{ getPaymentMethodLabel(mId) }}</span>
+          <button type="button" @click="removePaymentFilter(mId)" class="pill-remove-btn" aria-label="Retirer ce filtre">
+            <X :size="11" />
+          </button>
+        </span>
+        <span v-if="filters.periode !== 'all'" class="filter-pill">
+          <span>{{ activePeriodLabel }}</span>
+          <button type="button" @click="setPeriodPreset('all')" class="pill-remove-btn" aria-label="Retirer le filtre de période">
+            <X :size="11" />
+          </button>
+        </span>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         TEAM MODE FILTER BAR (!SOLO_MODE)
+         ================================================================ -->
+    <div v-else class="dashboard-filter-bar card">
       <div class="dash-filters-row">
-        <!-- 1. FILTRE VENDEUR / USER-AFFILIÉ (Mise en avant) -->
+        <!-- 1. FILTRE VENDEUR / USER-AFFILIÉ -->
         <div class="filter-group-dash filter-vendor-dash">
-          <label class="filter-label-dash">
-            <Users :size="14" class="text-primary" />
+          <span class="filter-label-dash">
+            <Users :size="13" class="text-primary" />
             <span>Vendeur / Affilié</span>
-          </label>
+          </span>
           <div class="vendor-input-group">
             <SearchableSelect
               v-model="filters.vendeur"
               :options="vendorFilterOptions"
-              placeholder="👥 Toute l'équipe (Global)"
+              placeholder="Toute l'équipe (Global)"
               search-placeholder="Rechercher un vendeur..."
               compact
               @change="loadDashboard"
@@ -37,7 +209,7 @@
               type="button"
               @click="toggleMyDashboard"
               class="btn btn-xs btn-my-shortcut"
-              :class="filters.vendeur === user.id ? 'btn-primary' : 'btn-secondary'"
+              :class="String(filters.vendeur) === String(user.id) ? 'btn-primary' : 'btn-secondary'"
               title="Filtrer sur mon compte uniquement"
             >
               <Zap :size="12" />
@@ -48,11 +220,11 @@
 
         <!-- 2. PÉRIODE RAPIDE -->
         <div class="filter-group-dash">
-          <label class="filter-label-dash">
-            <Calendar :size="14" class="text-primary" />
+          <span class="filter-label-dash">
+            <Calendar :size="13" class="text-primary" />
             <span>Période</span>
-          </label>
-          <div class="dash-period-presets">
+          </span>
+          <div class="dash-period-presets" role="group" aria-label="Période">
             <button
               type="button"
               class="dash-preset-btn"
@@ -91,44 +263,50 @@
               :class="{ active: filters.periode === 'custom' }"
               @click="filters.periode = 'custom'"
             >
-              Dates...
+              Dates
             </button>
           </div>
         </div>
 
         <!-- Dates personnalisées -->
         <div v-if="filters.periode === 'custom'" class="filter-group-dash custom-dates-group">
-          <label class="filter-label-dash">
+          <label for="team-date-debut" class="filter-label-dash">
             <span>Intervalle de dates</span>
           </label>
           <div class="dash-date-inputs">
             <input
+              id="team-date-debut"
+              name="team_date_debut"
               v-model="filters.date_debut"
               @change="onCustomDateChange"
               type="date"
               class="form-input date-input-dash"
+              aria-label="Date de début"
             />
             <span class="sep">-</span>
             <input
+              id="team-date-fin"
+              name="team_date_fin"
               v-model="filters.date_fin"
               @change="onCustomDateChange"
               type="date"
               class="form-input date-input-dash"
+              aria-label="Date de fin"
             />
           </div>
         </div>
 
         <!-- 3. MODE DE PAIEMENT (MULTI-SÉLECTION) -->
         <div class="filter-group-dash">
-          <label class="filter-label-dash">
-            <CreditCard :size="14" class="text-primary" />
-            <span>Paiement</span>
-          </label>
+          <span class="filter-label-dash">
+            <CreditCard :size="13" class="text-primary" />
+            <span>Règlement</span>
+          </span>
           <MultiSelectDropdown
             v-model="filters.methodes_paiement"
             :options="paymentMethodOptions"
-            label="Paiements"
-            placeholder="💳 Tous règlements"
+            label="Règlements"
+            placeholder="Tous règlements"
             :icon="CreditCard"
             compact
             @change="loadDashboard"
@@ -137,10 +315,10 @@
 
         <!-- 4. CLIENT -->
         <div class="filter-group-dash filter-client-dash">
-          <label class="filter-label-dash">
-            <User :size="14" class="text-primary" />
+          <span class="filter-label-dash">
+            <User :size="13" class="text-primary" />
             <span>Client</span>
-          </label>
+          </span>
           <SearchableSelect
             v-model="filters.client"
             :options="clientFilterOptions"
@@ -153,15 +331,15 @@
 
         <!-- 5. PROVENANCE (MULTI-SÉLECTION) -->
         <div class="filter-group-dash">
-          <label class="filter-label-dash">
-            <Globe :size="14" class="text-primary" />
+          <span class="filter-label-dash">
+            <Globe :size="13" class="text-primary" />
             <span>Provenance</span>
-          </label>
+          </span>
           <MultiSelectDropdown
             v-model="filters.provenances"
             :options="provenanceOptions"
             label="Provenances"
-            placeholder="🌐 Toutes provenances"
+            placeholder="Toutes provenances"
             :icon="Globe"
             compact
             @change="loadDashboard"
@@ -169,7 +347,7 @@
         </div>
 
         <!-- Reset Button -->
-        <div class="filter-group-dash reset-group" v-if="hasActiveFilters">
+        <div v-if="hasActiveFilters" class="filter-group-dash reset-group">
           <button @click="resetFilters" type="button" class="btn btn-secondary btn-sm" title="Réinitialiser">
             <RotateCcw :size="14" />
             <span>Réinitialiser</span>
@@ -177,13 +355,13 @@
         </div>
       </div>
 
-      <!-- Quick Provenance Chips Bar on Dashboard -->
+      <!-- Quick Provenance Chips Bar (non-solo only) -->
       <div v-if="provenancesList.length > 0" class="dash-provenance-chips-bar">
         <div class="quick-bar-label">
           <Globe :size="13" class="text-primary" />
           <span>Canaux rapides :</span>
         </div>
-        <div class="quick-chips-scroll custom-scroll">
+        <div class="quick-chips-scroll">
           <button
             type="button"
             class="prov-chip-btn"
@@ -191,7 +369,8 @@
             @click="clearProvenancesFilter"
             title="Toutes les provenances"
           >
-            🌐 Toutes
+            <Globe :size="12" />
+            <span>Toutes</span>
           </button>
           <button
             v-for="prov in provenancesList"
@@ -209,16 +388,16 @@
         </div>
       </div>
 
-      <!-- Bandeau récapitulatif des filtres appliqués -->
+      <!-- Active Filters Recap Bar -->
       <div v-if="hasActiveFilters" class="dash-active-filters-bar">
         <span class="text-xs text-muted">Données actuellement filtrées par :</span>
         <span v-if="activeVendorName" class="filter-pill">
           Vendeur : <strong>{{ activeVendorName }}</strong>
-          <button type="button" @click="filters.vendeur = ''; loadDashboard()" class="pill-remove-btn"><X :size="11" /></button>
+          <button type="button" @click="filters.vendeur = ''; loadDashboard()" class="pill-remove-btn" aria-label="Retirer filtre vendeur"><X :size="11" /></button>
         </span>
         <span v-if="activeClientName" class="filter-pill">
           Client : <strong>{{ activeClientName }}</strong>
-          <button type="button" @click="filters.client = ''; loadDashboard()" class="pill-remove-btn"><X :size="11" /></button>
+          <button type="button" @click="filters.client = ''; loadDashboard()" class="pill-remove-btn" aria-label="Retirer filtre client"><X :size="11" /></button>
         </span>
         <span
           v-for="pId in filters.provenances"
@@ -231,7 +410,7 @@
         >
           <span class="pill-dot" :style="{ backgroundColor: getProvenanceStyle(getProvenanceLabel(pId)).dot }"></span>
           Provenance : <strong>{{ getProvenanceLabel(pId) }}</strong>
-          <button type="button" @click="removeProvenanceFilter(pId)" class="pill-remove-btn"><X :size="11" /></button>
+          <button type="button" @click="removeProvenanceFilter(pId)" class="pill-remove-btn" aria-label="Retirer filtre provenance"><X :size="11" /></button>
         </span>
         <span
           v-for="mId in filters.methodes_paiement"
@@ -239,496 +418,585 @@
           class="filter-pill"
         >
           Règlement : <strong>{{ getPaymentMethodLabel(mId) }}</strong>
-          <button type="button" @click="removePaymentFilter(mId)" class="pill-remove-btn"><X :size="11" /></button>
+          <button type="button" @click="removePaymentFilter(mId)" class="pill-remove-btn" aria-label="Retirer filtre règlement"><X :size="11" /></button>
         </span>
         <span v-if="filters.periode !== 'all'" class="filter-pill">
           Période : <strong>{{ activePeriodLabel }}</strong>
-          <button type="button" @click="setPeriodPreset('all')" class="pill-remove-btn"><X :size="11" /></button>
+          <button type="button" @click="setPeriodPreset('all')" class="pill-remove-btn" aria-label="Retirer filtre période"><X :size="11" /></button>
         </span>
       </div>
     </div>
 
-    <!-- Espace Spécial Gestionnaire de Communauté (Bannière héro) -->
-    <div v-if="isCommunityManager" class="card cm-banner-card animate-fade">
-      <div class="cm-banner-left">
-        <div class="cm-badge-icon">
-          <Award :size="28" />
-        </div>
-        <div>
-          <div class="cm-role-pill">Espace Gestionnaire de Communauté</div>
-          <h2 class="cm-banner-title">Tableau de Bord & Commissions</h2>
-          <p class="cm-banner-desc">
-            Commission directe de <strong>{{ data?.commission_cm?.config?.taux_commission || 20 }}%</strong> sur la marge brute réalisée sur vos canaux d'acquisition (Facebook, WhatsApp...).
-          </p>
-        </div>
-      </div>
-      <div class="cm-banner-right">
-        <div class="cm-hero-stat">
-          <span class="cm-hero-label">Ma Commission Réalisée</span>
-          <span class="cm-hero-val text-indigo">{{ formatCurrency(data?.commission_cm?.commission_due || 0) }}</span>
-          <span class="cm-hero-sub">{{ data?.commission_cm?.nb_ventes || 0 }} vente(s) éligible(s)</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- KPI Cards Row -->
-    <div class="kpi-grid">
-      <!-- Chiffre d'affaires -->
-      <div class="card kpi-card">
-        <div class="kpi-header">
-          <span class="kpi-title">Chiffre d'Affaires</span>
-          <div class="kpi-icon-box icon-primary">
-            <DollarSign :size="22" />
+    <!-- ================================================================
+         ROW 2 — 4-COLUMN SOLO KPI STRIP
+         ================================================================ -->
+    <div v-if="SOLO_MODE" class="solo-kpi-grid">
+      <!-- 1. Chiffre d'affaires -->
+      <div class="card solo-kpi-card">
+        <div class="solo-kpi-top">
+          <span class="solo-kpi-label">Chiffre d'affaires</span>
+          <div class="solo-kpi-icon icon-primary">
+            <DollarSign :size="16" />
           </div>
         </div>
-        <div class="kpi-value">{{ formatCurrency(data?.kpis?.chiffre_affaires || 0) }}</div>
-        <div class="kpi-subtext">
-          <span class="badge badge-primary">Volume encaissé</span>
-        </div>
+        <template v-if="loading && !hasLoadedOnce">
+          <span class="skeleton-bar kpi-skel-val"></span>
+          <span class="skeleton-bar kpi-skel-sub"></span>
+        </template>
+        <template v-else>
+          <div class="solo-kpi-value">{{ formatAriary(totalRevenue) }}</div>
+          <div v-if="totalDiscounts > 0" class="solo-kpi-sub">
+            Dont <span class="money text-main">{{ formatAriary(totalDiscounts) }}</span> de remises accordées
+          </div>
+          <div v-else class="solo-kpi-sub">Sur la période sélectionnée</div>
+        </template>
       </div>
 
-      <!-- Marge Nette -->
-      <div class="card kpi-card">
-        <div class="kpi-header">
-          <span class="kpi-title">Marge Nette Estimée</span>
-          <div class="kpi-icon-box icon-emerald">
-            <TrendingUp :size="22" />
+      <!-- 2. Marge nette -->
+      <div class="card solo-kpi-card solo-kpi-margin">
+        <div class="solo-kpi-top">
+          <span class="solo-kpi-label">Marge nette</span>
+          <div class="solo-kpi-icon icon-emerald">
+            <TrendingUp :size="16" />
           </div>
         </div>
-        <div class="kpi-value text-emerald">{{ formatCurrency(data?.kpis?.marge_nette || 0) }}</div>
-        <div class="kpi-subtext">
-          <span class="badge badge-success">Bénéfice brut</span>
-        </div>
-      </div>
-
-      <!-- Nombre de Ventes -->
-      <div class="card kpi-card">
-        <div class="kpi-header">
-          <span class="kpi-title">Nombre de Ventes</span>
-          <div class="kpi-icon-box icon-amber">
-            <ShoppingCart :size="22" />
-          </div>
-        </div>
-        <div class="kpi-value">{{ data?.kpis?.nombre_ventes || 0 }}</div>
-        <div class="kpi-subtext">
-          <span class="badge badge-warning">Transactions</span>
-        </div>
-      </div>
-
-      <!-- Commission Gestionnaire de Communauté (20% sur marge) -->
-      <div v-if="isSuperAdmin || isCommunityManager" class="card kpi-card kpi-card-cm">
-        <div class="kpi-header">
-          <span class="kpi-title">Commission Gestionnaire</span>
-          <div class="kpi-icon-box icon-cm">
-            <Award :size="22" />
-          </div>
-        </div>
-        <div class="kpi-value text-indigo">{{ formatCurrency(data?.commission_cm?.commission_due || 0) }}</div>
-        <div class="kpi-subtext flex justify-between items-center">
-          <span class="badge badge-indigo">
-            {{ data?.commission_cm?.config?.taux_commission || 20 }}% sur marge
-          </span>
-          <button
-            v-if="isSuperAdmin"
-            type="button"
-            @click="openCmConfigModal"
-            class="btn-config-shortcut"
-            title="Configurer les règles de commission de la Gestionnaire"
-          >
-            <Sliders :size="12" />
-            <span>Règles</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Commission Media Buyer (Historique avant oct 2026 si existante) -->
-      <div v-if="(isSuperAdmin || isMediaBuyer) && (data?.commission_media_buyer?.commission_due > 0)" class="card kpi-card kpi-card-mb">
-        <div class="kpi-header">
-          <span class="kpi-title">Commission Media Buyer</span>
-          <div class="kpi-icon-box icon-purple">
-            <Target :size="22" />
-          </div>
-        </div>
-        <div class="kpi-value text-purple">{{ formatCurrency(data?.commission_media_buyer?.commission_due || 0) }}</div>
-        <div class="kpi-subtext">
-          <span class="badge badge-purple">Historique MB</span>
-        </div>
-      </div>
-
-      <!-- REVENU NET ADMIN (Marge - Commission CM) -->
-      <div v-if="isSuperAdmin" class="card kpi-card kpi-card-net-admin">
-        <div class="kpi-header">
-          <span class="kpi-title">Revenu Net Entreprise</span>
-          <div class="kpi-icon-box icon-luxury">
-            <Wallet :size="22" />
-          </div>
-        </div>
-        <div class="kpi-value text-luxury">{{ formatCurrency(data?.admin_finance?.revenu_net ?? data?.kpis?.revenu_net ?? 0) }}</div>
-        <div class="kpi-subtext">
-          <span class="badge badge-luxury" title="Formule : Marge Nette - Commission Gestionnaire">
-            💎 Marge - Commission CM
-          </span>
-        </div>
-      </div>
-    </div>
-
-    <!-- SECTION BILAN FINANCIER & REVENU NET ADMINISTRATEUR (ADMIN UNIQUEMENT) -->
-    <div class="card admin-finance-section animate-fade" v-if="isSuperAdmin">
-      <div class="af-header">
-        <div class="af-header-title-wrap">
-          <div class="af-icon-badge">
-            <Wallet :size="22" />
-          </div>
-          <div>
-            <div class="af-title-row">
-              <h3 class="af-title">Bilan Financier & Revenu Net Administrateur</h3>
-              <span class="badge badge-luxury">Formule : Marge Nette - Commission CM</span>
-            </div>
-            <p class="text-xs text-muted">
-              Décomposition du résultat financier net réel pour la période et les filtres sélectionnés.
-            </p>
-          </div>
-        </div>
-        <div class="af-header-actions">
-          <button
-            type="button"
-            class="btn btn-primary btn-sm btn-sheet-sync"
-            :disabled="isSyncingSheet"
-            @click="syncGoogleSheet"
-            title="Envoyer le revenu net calculé (déduit de la commission) vers Google Sheet"
-          >
-            <FileSpreadsheet :size="15" />
-            <span>{{ isSyncingSheet ? 'Envoi...' : 'Sync Google Sheet' }}</span>
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm"
-            @click="openCmConfigModal"
-            title="Paramétrer les règles de la commission Gestionnaire de Communauté"
-          >
-            <Sliders :size="15" />
-            <span>Règles Commission CM</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Waterfall Formula Grid -->
-      <div class="af-waterfall-grid">
-        <!-- 1. Marge Nette (Bénéfice brut) -->
-        <div class="af-card step-marge">
-          <div class="af-step-label">1. MARGE NETTE VENTES</div>
-          <div class="af-step-val text-emerald">+ {{ formatCurrency(data?.kpis?.marge_nette || 0) }}</div>
-          <div class="af-step-sub text-muted">Bénéfice brut (CA - Achats)</div>
-        </div>
-
-        <div class="af-operator" title="Moins commission Gestionnaire">
-          <Minus :size="18" class="text-indigo" />
-        </div>
-
-        <!-- 2. Commission Gestionnaire de Communauté -->
-        <div class="af-card step-cm">
-          <div class="af-step-label">2. COMMISSION GESTIONNAIRE</div>
-          <div class="af-step-val text-indigo">- {{ formatCurrency(data?.commission_cm?.commission_due || 0) }}</div>
-          <div class="af-step-sub text-muted">
-            {{ data?.commission_cm?.nb_ventes || 0 }} vente(s) • {{ data?.commission_cm?.config?.taux_commission || 20 }}% marge
-          </div>
-        </div>
-
-        <!-- 3. Commission Media Buyer si applicable -->
-        <template v-if="(data?.commission_media_buyer?.commission_due || 0) > 0">
-          <div class="af-operator" title="Moins commission media buyer">
-            <Minus :size="18" class="text-purple" />
-          </div>
-
-          <div class="af-card step-mb">
-            <div class="af-step-label">3. COMMISSION MEDIA BUYER</div>
-            <div class="af-step-val text-purple">- {{ formatCurrency(data?.commission_media_buyer?.commission_due || 0) }}</div>
-            <div class="af-step-sub text-muted">Historique Media Buyer</div>
+        <template v-if="loading && !hasLoadedOnce">
+          <span class="skeleton-bar kpi-skel-val"></span>
+          <span class="skeleton-bar kpi-skel-sub"></span>
+        </template>
+        <template v-else>
+          <div class="solo-kpi-value text-emerald">{{ formatAriary(netMargin) }}</div>
+          <div class="solo-kpi-sub">
+            Taux de marge : <strong class="tabular-nums text-emerald">{{ marginRate }}%</strong>
           </div>
         </template>
+      </div>
 
-        <div class="af-operator" title="Égale le revenu net admin">
-          <Equal :size="18" class="text-cyan" />
+      <!-- 3. Ventes réalisées -->
+      <div class="card solo-kpi-card">
+        <div class="solo-kpi-top">
+          <span class="solo-kpi-label">Ventes réalisées</span>
+          <div class="solo-kpi-icon icon-amber">
+            <ShoppingCart :size="16" />
+          </div>
+        </div>
+        <template v-if="loading && !hasLoadedOnce">
+          <span class="skeleton-bar kpi-skel-val kpi-skel-short"></span>
+          <span class="skeleton-bar kpi-skel-sub"></span>
+        </template>
+        <template v-else>
+          <div class="solo-kpi-value tabular-nums">{{ formatNumber(salesCount) }}</div>
+          <div class="solo-kpi-sub">
+            Panier moyen : <span class="money text-main">{{ formatAriary(avgBasket) }}</span>
+          </div>
+        </template>
+      </div>
+
+      <!-- 4. Coût d'achat licences -->
+      <div class="card solo-kpi-card">
+        <div class="solo-kpi-top">
+          <span class="solo-kpi-label">Coût d'achat licences</span>
+          <div class="solo-kpi-icon icon-slate">
+            <Layers :size="16" />
+          </div>
+        </div>
+        <template v-if="loading && !hasLoadedOnce">
+          <span class="skeleton-bar kpi-skel-val"></span>
+          <span class="skeleton-bar kpi-skel-sub"></span>
+        </template>
+        <template v-else>
+          <div class="solo-kpi-value text-secondary">{{ formatAriary(purchaseCost) }}</div>
+          <div class="solo-kpi-sub">
+            <span class="tabular-nums">{{ costRatio }}%</span> du CA
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         TEAM MODE BANNER, KPIs & COMMISSION SECTIONS (!SOLO_MODE)
+         ================================================================ -->
+    <template v-if="!SOLO_MODE">
+      <!-- Espace Spécial Gestionnaire de Communauté -->
+      <div v-if="isCommunityManager" class="card cm-banner-card animate-fade">
+        <div class="cm-banner-left">
+          <div class="cm-badge-icon">
+            <Award :size="24" />
+          </div>
+          <div>
+            <div class="cm-role-pill">Espace Gestionnaire de Communauté</div>
+            <h2 class="cm-banner-title">Tableau de Bord &amp; Commissions</h2>
+            <p class="cm-banner-desc">
+              Commission directe de <strong>{{ data?.commission_cm?.config?.taux_commission || 20 }}%</strong> sur la marge brute réalisée sur vos canaux d'acquisition (Facebook, WhatsApp...).
+            </p>
+          </div>
+        </div>
+        <div class="cm-banner-right">
+          <div class="cm-hero-stat">
+            <span class="cm-hero-label">Ma Commission Réalisée</span>
+            <span class="cm-hero-val money text-primary">{{ formatAriary(data?.commission_cm?.commission_due || 0) }}</span>
+            <span class="cm-hero-sub">{{ formatNumber(data?.commission_cm?.nb_ventes || 0) }} vente(s) éligible(s)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Team KPI Cards Row -->
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-title">Chiffre d'affaires</span>
+            <div class="kpi-icon-box icon-primary">
+              <DollarSign :size="18" />
+            </div>
+          </div>
+          <div class="kpi-value money">{{ formatAriary(totalRevenue) }}</div>
+          <div class="kpi-subtext">
+            <span class="badge badge-primary">Volume encaissé</span>
+          </div>
         </div>
 
-        <!-- 4. Revenu Net Admin -->
-        <div class="af-card step-net">
-          <div class="af-step-label">3. REVENU NET ADMINISTRATEUR</div>
-          <div class="af-step-val text-luxury">= {{ formatCurrency(data?.admin_finance?.revenu_net ?? data?.kpis?.revenu_net ?? 0) }}</div>
-          <div class="af-step-sub">
-            <span class="badge badge-success" v-if="(data?.admin_finance?.revenu_net ?? data?.kpis?.revenu_net ?? 0) >= 0">
-              Rentabilité : {{ data?.admin_finance?.taux_revenu_net || 0 }}% du CA
+        <div class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-title">Marge nette estimée</span>
+            <div class="kpi-icon-box icon-emerald">
+              <TrendingUp :size="18" />
+            </div>
+          </div>
+          <div class="kpi-value money text-emerald">{{ formatAriary(netMargin) }}</div>
+          <div class="kpi-subtext">
+            <span class="badge badge-success">Taux : {{ marginRate }}%</span>
+          </div>
+        </div>
+
+        <div class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-title">Nombre de ventes</span>
+            <div class="kpi-icon-box icon-amber">
+              <ShoppingCart :size="18" />
+            </div>
+          </div>
+          <div class="kpi-value tabular-nums">{{ formatNumber(salesCount) }}</div>
+          <div class="kpi-subtext">
+            <span class="badge badge-warning">Panier moy. {{ formatAriary(avgBasket) }}</span>
+          </div>
+        </div>
+
+        <div v-if="isSuperAdmin || isCommunityManager" class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-title">Commission Gestionnaire</span>
+            <div class="kpi-icon-box icon-slate">
+              <Award :size="18" />
+            </div>
+          </div>
+          <div class="kpi-value money text-secondary">{{ formatAriary(data?.commission_cm?.commission_due || 0) }}</div>
+          <div class="kpi-subtext flex justify-between items-center">
+            <span class="badge badge-neutral">
+              {{ data?.commission_cm?.config?.taux_commission || 20 }}% sur marge
             </span>
-            <span class="badge badge-warning" v-else>
-              Déficit net sur la période
+            <button
+              v-if="isSuperAdmin"
+              type="button"
+              @click="openCmConfigModal"
+              class="btn-config-shortcut"
+              title="Configurer les règles de commission de la Gestionnaire"
+            >
+              <Sliders :size="12" />
+              <span>Règles</span>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="(isSuperAdmin || isMediaBuyer) && (data?.commission_media_buyer?.commission_due > 0)" class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-title">Commission Media Buyer</span>
+            <div class="kpi-icon-box icon-amber">
+              <Target :size="18" />
+            </div>
+          </div>
+          <div class="kpi-value money text-amber">{{ formatAriary(data?.commission_media_buyer?.commission_due || 0) }}</div>
+          <div class="kpi-subtext">
+            <span class="badge badge-warning">Historique MB</span>
+          </div>
+        </div>
+
+        <div v-if="isSuperAdmin" class="card kpi-card kpi-card-net-admin">
+          <div class="kpi-header">
+            <span class="kpi-title">Revenu net entreprise</span>
+            <div class="kpi-icon-box icon-emerald">
+              <Wallet :size="18" />
+            </div>
+          </div>
+          <div class="kpi-value money text-emerald">{{ formatAriary(data?.admin_finance?.revenu_net ?? data?.kpis?.revenu_net ?? 0) }}</div>
+          <div class="kpi-subtext">
+            <span class="badge badge-success" title="Formule : Marge Nette - Commission CM - Commission Media Buyer">
+              Marge Nette - Commission CM - Commission Media Buyer
             </span>
           </div>
         </div>
       </div>
-    </div>
+
+      <!-- SECTION BILAN FINANCIER & REVENU NET ADMINISTRATEUR -->
+      <div class="card admin-finance-section animate-fade" v-if="isSuperAdmin">
+        <div class="af-header">
+          <div class="af-header-title-wrap">
+            <div class="af-icon-badge">
+              <Wallet :size="18" />
+            </div>
+            <div>
+              <div class="af-title-row">
+                <h3 class="af-title">Bilan Financier &amp; Revenu Net Administrateur</h3>
+                <span class="badge badge-primary">Formule : Marge Nette - Commission CM - Commission Media Buyer</span>
+              </div>
+              <p class="text-xs text-muted">
+                Décomposition du résultat financier net réel pour la période et les filtres sélectionnés.
+              </p>
+            </div>
+          </div>
+          <div class="af-header-actions">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              :disabled="isSyncingSheet"
+              @click="syncGoogleSheet"
+              title="Envoyer le revenu net calculé vers Google Sheet"
+            >
+              <FileSpreadsheet :size="14" />
+              <span>{{ isSyncingSheet ? 'Envoi...' : 'Sync Google Sheet' }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              @click="openCmConfigModal"
+              title="Paramétrer les règles de la commission Gestionnaire de Communauté"
+            >
+              <Sliders :size="14" />
+              <span>Règles Commission CM</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Waterfall Formula Grid -->
+        <div class="af-waterfall-grid">
+          <div class="af-card step-marge">
+            <div class="af-step-label">1. MARGE NETTE VENTES</div>
+            <div class="af-step-val money text-emerald">+ {{ formatAriary(data?.kpis?.marge_nette || 0) }}</div>
+            <div class="af-step-sub text-muted">Bénéfice brut (CA - Achats)</div>
+          </div>
+
+          <div class="af-operator" title="Moins commission Gestionnaire">
+            <Minus :size="16" class="text-secondary" />
+          </div>
+
+          <div class="af-card">
+            <div class="af-step-label">2. COMMISSION GESTIONNAIRE</div>
+            <div class="af-step-val money text-secondary">- {{ formatAriary(data?.commission_cm?.commission_due || 0) }}</div>
+            <div class="af-step-sub text-muted">
+              {{ formatNumber(data?.commission_cm?.nb_ventes || 0) }} vente(s) · {{ data?.commission_cm?.config?.taux_commission || 20 }}% marge
+            </div>
+          </div>
+
+          <template v-if="hasMediaBuyerCommission">
+            <div class="af-operator" title="Moins commission media buyer">
+              <Minus :size="16" class="text-amber" />
+            </div>
+
+            <div class="af-card step-mb">
+              <div class="af-step-label">3. COMMISSION MEDIA BUYER</div>
+              <div class="af-step-val money text-amber">- {{ formatAriary(data?.commission_media_buyer?.commission_due || 0) }}</div>
+              <div class="af-step-sub text-muted">Historique Media Buyer</div>
+            </div>
+          </template>
+
+          <div class="af-operator" title="Égale le revenu net admin">
+            <Equal :size="16" class="text-primary" />
+          </div>
+
+          <div class="af-card step-net">
+            <div class="af-step-label">{{ hasMediaBuyerCommission ? '4.' : '3.' }} REVENU NET ADMINISTRATEUR</div>
+            <div class="af-step-val money text-emerald">= {{ formatAriary(data?.admin_finance?.revenu_net ?? data?.kpis?.revenu_net ?? 0) }}</div>
+            <div class="af-step-sub">
+              <span class="badge badge-success" v-if="(data?.admin_finance?.revenu_net ?? data?.kpis?.revenu_net ?? 0) >= 0">
+                Rentabilité : {{ data?.admin_finance?.taux_revenu_net || 0 }}% du CA
+              </span>
+              <span class="badge badge-warning" v-else>
+                Déficit net sur la période
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- SECTION DÉTAIL DES VENTES & COMMISSIONS GESTIONNAIRE DE COMMUNAUTÉ -->
-    <div class="card cm-sales-section animate-fade" v-if="isCommunityManager || (isSuperAdmin && data?.commission_cm)">
-      <div class="cm-section-header">
-        <div class="cm-header-title-wrap">
-          <div class="cm-icon-badge">
-            <Award :size="22" />
-          </div>
-          <div>
-            <div class="cm-title-row">
-              <h3 class="cm-title">Détail des Ventes & Commissions Gestionnaire</h3>
-              <span class="badge badge-indigo">
-                <template v-if="(data?.commission_cm?.applied_rules?.length || 0) > 1">
-                  {{ data.commission_cm.applied_rules.length }} règles appliquées
+      <div class="card cm-sales-section animate-fade" v-if="isCommunityManager || (isSuperAdmin && data?.commission_cm)">
+        <div class="cm-section-header">
+          <div class="cm-header-title-wrap">
+            <div class="cm-icon-badge">
+              <Award :size="18" />
+            </div>
+            <div>
+              <div class="cm-title-row">
+                <h3 class="cm-title">Détail des Ventes &amp; Commissions Gestionnaire</h3>
+                <span class="badge badge-primary">
+                  <template v-if="(data?.commission_cm?.applied_rules?.length || 0) > 1">
+                    {{ data.commission_cm.applied_rules.length }} règles appliquées
+                  </template>
+                  <template v-else>
+                    {{ data?.commission_cm?.config?.taux_commission || 20 }}% sur la marge
+                  </template>
+                </span>
+              </div>
+              <p class="text-xs text-muted">
+                <template v-if="data?.commission_cm?.config">
+                  Règle actuelle : <strong>{{ data.commission_cm.config.nom || 'Gestionnaire' }}</strong> ·
+                  Canaux : {{ (data.commission_cm.config.provenances || []).map(p => p.label).join(', ') || 'Tous les canaux' }}
+                  ({{ formatCmPeriod(data.commission_cm.config.date_debut, data.commission_cm.config.date_fin) }})
                 </template>
                 <template v-else>
-                  {{ data?.commission_cm?.config?.taux_commission || 20 }}% sur la marge
+                  Aucune règle CM configurée.
                 </template>
-              </span>
+              </p>
             </div>
-            <p class="text-xs text-muted">
-              <template v-if="data?.commission_cm?.config">
-                Règle actuelle : <strong>{{ data.commission_cm.config.nom || 'Gestionnaire' }}</strong> •
-                Canaux : {{ (data.commission_cm.config.provenances || []).map(p => p.label).join(', ') || 'Tous les canaux' }}
-                ({{ formatCmPeriod(data.commission_cm.config.date_debut, data.commission_cm.config.date_fin) }})
-              </template>
-              <template v-else>
-                Aucune règle CM configurée.
-              </template>
-            </p>
+          </div>
+          <div class="cm-header-actions" v-if="isSuperAdmin">
+            <button type="button" class="btn btn-secondary btn-sm" @click="openCmConfigModal">
+              <Sliders :size="14" />
+              <span>Règles &amp; Historique CM</span>
+            </button>
           </div>
         </div>
-        <div class="cm-header-actions" v-if="isSuperAdmin">
-          <button type="button" class="btn btn-secondary btn-sm" @click="openCmConfigModal">
-            <Sliders :size="15" />
-            <span>Règles & Historique CM</span>
+
+        <div v-if="(data?.commission_cm?.applied_rules?.length || 0) > 1" class="cm-applied-rules-strip">
+          <div v-for="ar in data.commission_cm.applied_rules" :key="ar.id" class="cm-applied-rule-chip">
+            <div class="cm-ar-top">
+              <span class="cm-ar-name">{{ ar.nom }}</span>
+              <span class="badge badge-primary">{{ ar.taux_commission }}%</span>
+            </div>
+            <div class="cm-ar-period text-xs text-muted">
+              {{ formatCmPeriod(ar.date_debut, ar.date_fin) }}
+            </div>
+            <div class="cm-ar-stats">
+              <span class="text-xs text-muted">{{ formatNumber(ar.nb_ventes) }} vente(s)</span>
+              <span class="money font-bold text-primary">{{ formatAriary(ar.commission_due) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="data?.commission_cm?.details?.length" class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Client</th>
+                <th>Canal</th>
+                <th>Produit</th>
+                <th v-if="(data?.commission_cm?.rules?.length || 0) > 1">Règle CM</th>
+                <th class="text-center">Qté</th>
+                <th class="text-right">Prix vente</th>
+                <th class="text-right">Marge brute</th>
+                <th class="text-right">Commission</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="l in data.commission_cm.details" :key="l.id">
+                <td class="text-xs text-muted tabular-nums">{{ l.date }}</td>
+                <td class="font-medium">{{ l.client }}</td>
+                <td>
+                  <span class="badge" :style="getProvenanceBadgeInlineStyle(l.provenance)">
+                    {{ l.provenance }}
+                  </span>
+                </td>
+                <td>{{ l.produit }}</td>
+                <td v-if="(data?.commission_cm?.rules?.length || 0) > 1" class="text-xs">
+                  <span class="badge badge-neutral">{{ l.rule_nom || 'CM' }} ({{ l.taux }}%)</span>
+                </td>
+                <td class="text-center tabular-nums">{{ formatNumber(l.quantite) }}</td>
+                <td class="text-right money">{{ formatAriary(l.prix_unitaire * l.quantite) }}</td>
+                <td class="text-right money text-emerald">+ {{ formatAriary(l.marge) }}</td>
+                <td class="text-right money font-bold text-primary">
+                  + {{ formatAriary(l.commission) }}
+                  <span v-if="(data?.commission_cm?.rules?.length || 0) <= 1" class="text-xs text-muted">({{ l.taux ?? data?.commission_cm?.taux ?? 20 }}%)</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-else class="text-center text-muted text-sm py-4">
+          Aucune vente éligible enregistrée sur cette période pour la commission gestionnaire.
+        </div>
+      </div>
+
+      <!-- SECTION DÉTAILLÉE COMMISSION MEDIA BUYER -->
+      <div class="card media-buyer-section" v-if="(isSuperAdmin || isMediaBuyer) && data?.commission_media_buyer">
+        <div class="mb-section-header">
+          <div class="mb-header-title-wrap">
+            <div class="mb-icon-badge">
+              <Megaphone :size="18" />
+            </div>
+            <div>
+              <div class="mb-title-row">
+                <h3 class="mb-title">Suivi Commission Media Buyer</h3>
+                <div class="provenance-tags">
+                  <span class="prov-tag-label">Provenances éligibles :</span>
+                  <span
+                    v-for="prov in (data?.commission_media_buyer?.config?.provenances || [])"
+                    :key="prov.id"
+                    class="badge badge-primary"
+                  >
+                    <Globe :size="11" />
+                    <span>{{ prov.label }}</span>
+                  </span>
+                  <span v-if="!data?.commission_media_buyer?.config?.provenances?.length" class="text-xs text-muted">
+                    Aucune configurée
+                  </span>
+                </div>
+              </div>
+              <p class="text-xs text-muted">
+                Règles :
+                <strong class="text-primary">{{ data?.commission_media_buyer?.config?.regle_ca || 10 }}% sur le CA</strong> pour les ventes à marge &gt; {{ data?.commission_media_buyer?.config?.seuil_marge || 40 }}% ·
+                <strong class="text-emerald">{{ data?.commission_media_buyer?.config?.regle_benefice || 30 }}% sur le bénéfice</strong> pour les ventes à marge &le; {{ data?.commission_media_buyer?.config?.seuil_marge || 40 }}%
+              </p>
+            </div>
+          </div>
+          <button
+            v-if="isSuperAdmin"
+            @click="openCommissionConfigModal"
+            class="btn btn-secondary btn-sm"
+            title="Modifier les taux, le coût publicitaire et les provenances"
+          >
+            <Sliders :size="14" />
+            <span>Configurer règles</span>
           </button>
         </div>
-      </div>
 
-      <!-- Récapitulatif par règle CM si plusieurs règles s'appliquent sur la période -->
-      <div v-if="(data?.commission_cm?.applied_rules?.length || 0) > 1" class="cm-applied-rules-strip">
-        <div v-for="ar in data.commission_cm.applied_rules" :key="ar.id" class="cm-applied-rule-chip">
-          <div class="cm-ar-top">
-            <span class="cm-ar-name">{{ ar.nom }}</span>
-            <span class="badge badge-indigo">{{ ar.taux_commission }}%</span>
-          </div>
-          <div class="cm-ar-period text-xs text-muted">
-            {{ formatCmPeriod(ar.date_debut, ar.date_fin) }}
-          </div>
-          <div class="cm-ar-stats">
-            <span class="text-xs text-muted">{{ ar.nb_ventes }} vente(s)</span>
-            <span class="font-mono font-bold text-indigo">{{ formatCurrency(ar.commission_due) }}</span>
-          </div>
-        </div>
-      </div>
+        <div class="mb-content-grid">
+          <div class="mb-box">
+            <div class="mb-box-header">
+              <span class="mb-box-title">Amortissement du coût publicitaire</span>
+              <span
+                :class="data?.commission_media_buyer?.statut?.seuil_atteint ? 'badge badge-success' : 'badge badge-warning'"
+              >
+                <CheckCircle2 v-if="data?.commission_media_buyer?.statut?.seuil_atteint" :size="12" />
+                <Clock v-else :size="12" />
+                <span>{{ data?.commission_media_buyer?.statut?.seuil_atteint ? 'Rentabilisé' : 'Amortissement en cours' }}</span>
+              </span>
+            </div>
 
-      <div v-if="data?.commission_cm?.details?.length" class="table-responsive">
-        <table class="table cm-table">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Client</th>
-              <th>Canal</th>
-              <th>Produit</th>
-              <th v-if="(data?.commission_cm?.rules?.length || 0) > 1">Règle CM</th>
-              <th class="text-center">Qté</th>
-              <th class="text-right">Prix Vente</th>
-              <th class="text-right">Marge Brute</th>
-              <th class="text-right font-bold text-indigo">Commission</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="l in data.commission_cm.details" :key="l.id">
-              <td class="text-xs text-muted">{{ l.date }}</td>
-              <td class="font-medium">{{ l.client }}</td>
-              <td>
-                <span class="badge badge-provenance" :style="getProvenanceStyle(l.provenance)">
-                  {{ l.provenance }}
+            <div class="mb-progress-block">
+              <div class="mb-progress-info">
+                <span class="text-sm">
+                  Généré ({{ data?.commission_media_buyer?.statut?.base_recouvrement_label }}) :
+                  <strong class="money text-primary">{{ formatAriary(data?.commission_media_buyer?.statut?.recouvrement_actuel || 0) }}</strong>
                 </span>
-              </td>
-              <td>{{ l.produit }}</td>
-              <td v-if="(data?.commission_cm?.rules?.length || 0) > 1" class="text-xs">
-                <span class="badge badge-indigo">{{ l.rule_nom || 'CM' }} ({{ l.taux }}%)</span>
-              </td>
-              <td class="text-center font-mono">{{ l.quantite }}</td>
-              <td class="text-right font-mono">{{ formatCurrency(l.prix_unitaire * l.quantite) }}</td>
-              <td class="text-right font-mono text-emerald">+ {{ formatCurrency(l.marge) }}</td>
-              <td class="text-right font-mono font-bold text-indigo">
-                + {{ formatCurrency(l.commission) }}
-                <span v-if="(data?.commission_cm?.rules?.length || 0) <= 1" class="text-xs text-muted">({{ l.taux ?? data?.commission_cm?.taux ?? 20 }}%)</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div v-else class="empty-state-p3 text-center text-muted text-sm py-4">
-        Aucune vente éligible enregistrée sur cette période pour la commission gestionnaire.
-      </div>
-    </div>
-
-    <!-- SECTION DÉTAILLÉE COMMISSION MEDIA BUYER -->
-    <div class="card media-buyer-section" v-if="(isSuperAdmin || isMediaBuyer) && data?.commission_media_buyer">
-      <div class="mb-section-header">
-        <div class="mb-header-title-wrap">
-          <div class="mb-icon-badge">
-            <Megaphone :size="22" />
-          </div>
-          <div>
-            <div class="mb-title-row">
-              <h3 class="mb-title">Suivi Commission Media Buyer</h3>
-              <div class="provenance-tags">
-                <span class="prov-tag-label">Provenances éligibles :</span>
-                <span
-                  v-for="prov in (data?.commission_media_buyer?.config?.provenances || [])"
-                  :key="prov.id"
-                  class="badge badge-prov"
-                >
-                  🌐 {{ prov.label }}
+                <span class="text-sm">
+                  Coût pub :
+                  <strong class="money">{{ formatAriary(data?.commission_media_buyer?.statut?.cout_pub || 0) }}</strong>
                 </span>
-                <span v-if="!data?.commission_media_buyer?.config?.provenances?.length" class="text-xs text-muted">
-                  Aucune configurée
+              </div>
+              <div class="progress-bar-track">
+                <div
+                  class="progress-bar-fill"
+                  :style="{ width: `${data?.commission_media_buyer?.statut?.progression_recouvrement || 0}%` }"
+                  :class="{ 'fill-complete': data?.commission_media_buyer?.statut?.seuil_atteint }"
+                ></div>
+              </div>
+              <div class="mb-progress-footer">
+                <span>Progression : <strong class="tabular-nums">{{ data?.commission_media_buyer?.statut?.progression_recouvrement || 0 }}%</strong></span>
+                <span v-if="!data?.commission_media_buyer?.statut?.seuil_atteint" class="text-amber">
+                  Reste à amortir : <strong class="money">{{ formatAriary(data?.commission_media_buyer?.statut?.reste_a_recouvrir || 0) }}</strong>
+                </span>
+                <span v-else class="text-emerald">
+                  Seuil dépassé de <span class="money">{{ formatAriary((data?.commission_media_buyer?.statut?.recouvrement_actuel || 0) - (data?.commission_media_buyer?.statut?.cout_pub || 0)) }}</span>
                 </span>
               </div>
             </div>
-            <p class="text-xs text-muted mb-rules-summary">
-              Règles : 
-              <strong class="text-primary">{{ data?.commission_media_buyer?.config?.regle_ca || 10 }}% sur le CA</strong> pour les ventes à marge &gt; {{ data?.commission_media_buyer?.config?.seuil_marge || 40 }}% (strict sup) • 
-              <strong class="text-emerald">{{ data?.commission_media_buyer?.config?.regle_benefice || 30 }}% sur le bénéfice</strong> pour les ventes à marge &le; {{ data?.commission_media_buyer?.config?.seuil_marge || 40 }}%
-            </p>
-          </div>
-        </div>
-        <button
-          v-if="isSuperAdmin"
-          @click="openCommissionConfigModal"
-          class="btn btn-secondary btn-sm btn-config-mb"
-          title="Modifier les taux, le coût publicitaire et les provenances"
-        >
-          <Sliders :size="15" />
-          <span>Configurer règles</span>
-        </button>
-      </div>
 
-      <!-- MB Content Grid: Jauge à gauche, Décomposition à droite -->
-      <div class="mb-content-grid">
-        <!-- Colonne 1: Amortissement du Coût Publicitaire -->
-        <div class="mb-box mb-spend-box">
-          <div class="mb-box-header">
-            <span class="mb-box-title">Amortissement du Coût Publicitaire</span>
-            <span
-              :class="data?.commission_media_buyer?.statut?.seuil_atteint ? 'badge badge-success' : 'badge badge-warning'"
-            >
-              {{ data?.commission_media_buyer?.statut?.seuil_atteint ? '✓ Rentabilisé' : '⏳ Amortissement en cours' }}
-            </span>
-          </div>
-
-          <div class="mb-progress-block">
-            <div class="mb-progress-info">
-              <span class="text-sm">
-                Généré ({{ data?.commission_media_buyer?.statut?.base_recouvrement_label }}) :
-                <strong class="text-cyan">{{ formatCurrency(data?.commission_media_buyer?.statut?.recouvrement_actuel || 0) }}</strong>
-              </span>
-              <span class="text-sm">
-                Coût publicité :
-                <strong>{{ formatCurrency(data?.commission_media_buyer?.statut?.cout_pub || 0) }}</strong>
-              </span>
-            </div>
-            <div class="progress-bar-track">
-              <div
-                class="progress-bar-fill"
-                :style="{ width: `${data?.commission_media_buyer?.statut?.progression_recouvrement || 0}%` }"
-                :class="{ 'fill-complete': data?.commission_media_buyer?.statut?.seuil_atteint }"
-              ></div>
-            </div>
-            <div class="mb-progress-footer">
-              <span>Progression : <strong>{{ data?.commission_media_buyer?.statut?.progression_recouvrement || 0 }}%</strong></span>
-              <span v-if="!data?.commission_media_buyer?.statut?.seuil_atteint" class="text-amber">
-                Reste à amortir : <strong>{{ formatCurrency(data?.commission_media_buyer?.statut?.reste_a_recouvrir || 0) }}</strong>
-              </span>
-              <span v-else class="text-emerald">
-                ✓ Seuil dépassé de {{ formatCurrency((data?.commission_media_buyer?.statut?.recouvrement_actuel || 0) - (data?.commission_media_buyer?.statut?.cout_pub || 0)) }}
-              </span>
-            </div>
-          </div>
-
-          <div class="mb-notice" :class="data?.commission_media_buyer?.statut?.seuil_atteint ? 'notice-success' : 'notice-warning'">
-            <div v-if="data?.commission_media_buyer?.statut?.seuil_atteint">
-              🎉 <strong>Compteur actif (Option 2) :</strong> Le coût de publicité a été intégralement remboursé. Les commissions sont calculées uniquement sur les ventes excédentaires au-delà de ce coût (<strong>{{ formatCurrency(data?.commission_media_buyer?.commission_due || 0) }}</strong> débloqués).
-            </div>
-            <div v-else>
-              ⚠️ <strong>Compteur bloqué à 0 Ar :</strong> Le coût publicitaire de 
-              <strong>{{ formatCurrency(data?.commission_media_buyer?.statut?.cout_pub || 0) }}</strong> doit d'abord être totalement remboursé. Le compteur de commission démarrera dès dépassement de ce seuil.
-            </div>
-          </div>
-        </div>
-
-        <!-- Colonne 2: Décomposition par règle -->
-        <div class="mb-box mb-rules-box">
-          <div class="mb-box-header">
-            <span class="mb-box-title">Commissions sur les ventes excédentaires</span>
-            <span class="text-xs text-muted">
-              {{ data?.commission_media_buyer?.nb_articles_eligible || 0 }} article(s) éligible(s)
-            </span>
-          </div>
-
-          <div class="rules-cards-stack">
-            <!-- Règle 1: Marge > seuil -->
-            <div class="rule-detail-card card-marge-haute">
-              <div class="rule-card-top">
-                <span class="rule-tag tag-cyan">Produits marge &gt; {{ data?.commission_media_buyer?.config?.seuil_marge || 40 }}%</span>
-                <span class="rule-pct">{{ data?.commission_media_buyer?.config?.regle_ca || 10 }}% sur CA excédentaire</span>
+            <div class="mb-notice" :class="data?.commission_media_buyer?.statut?.seuil_atteint ? 'notice-success' : 'notice-warning'">
+              <CheckCircle2 v-if="data?.commission_media_buyer?.statut?.seuil_atteint" :size="15" class="flex-shrink-0" />
+              <AlertTriangle v-else :size="15" class="flex-shrink-0" />
+              <div v-if="data?.commission_media_buyer?.statut?.seuil_atteint">
+                <strong>Compteur actif :</strong> Le coût de publicité a été intégralement remboursé. Les commissions sont calculées sur les ventes excédentaires (<strong class="money">{{ formatAriary(data?.commission_media_buyer?.commission_due || 0) }}</strong> débloqués).
               </div>
-              <div class="rule-card-body">
-                <div class="rule-stat">
-                  <span class="lbl">CA commissionné (après pub) :</span>
-                  <span class="val">{{ formatCurrency(data?.commission_media_buyer?.details?.marge_haute?.base_ca || 0) }}</span>
-                </div>
-                <div class="rule-stat">
-                  <span class="lbl">Commission :</span>
-                  <span class="val text-cyan font-bold">+{{ formatCurrency(data?.commission_media_buyer?.details?.marge_haute?.commission || 0) }}</span>
-                </div>
+              <div v-else>
+                <strong>Compteur bloqué à 0 Ar :</strong> Le coût publicitaire de
+                <strong class="money">{{ formatAriary(data?.commission_media_buyer?.statut?.cout_pub || 0) }}</strong> doit d'abord être totalement remboursé.
               </div>
             </div>
+          </div>
 
-            <!-- Règle 2: Marge <= seuil -->
-            <div class="rule-detail-card card-marge-basse">
-              <div class="rule-card-top">
-                <span class="rule-tag tag-emerald">Produits marge &le; {{ data?.commission_media_buyer?.config?.seuil_marge || 40 }}%</span>
-                <span class="rule-pct">{{ data?.commission_media_buyer?.config?.regle_benefice || 30 }}% sur Bénéfice excédentaire</span>
-              </div>
-              <div class="rule-card-body">
-                <div class="rule-stat">
-                  <span class="lbl">Bénéfice commissionné (après pub) :</span>
-                  <span class="val">{{ formatCurrency(data?.commission_media_buyer?.details?.marge_basse?.base_benefice || 0) }}</span>
-                </div>
-                <div class="rule-stat">
-                  <span class="lbl">Commission :</span>
-                  <span class="val text-emerald font-bold">+{{ formatCurrency(data?.commission_media_buyer?.details?.marge_basse?.commission || 0) }}</span>
-                </div>
-              </div>
+          <div class="mb-box">
+            <div class="mb-box-header">
+              <span class="mb-box-title">Commissions sur les ventes excédentaires</span>
+              <span class="text-xs text-muted">
+                {{ formatNumber(data?.commission_media_buyer?.nb_articles_eligible || 0) }} article(s) éligible(s)
+              </span>
             </div>
 
-            <!-- Total Bar -->
-            <div class="rule-total-bar">
-              <span class="total-lbl">Commission Media Buyer Débloquée :</span>
-              <span class="total-val" :class="data?.commission_media_buyer?.statut?.seuil_atteint ? 'text-purple' : 'text-muted-strikethrough'">
-                {{ formatCurrency(data?.commission_media_buyer?.commission_due || 0) }}
-              </span>
+            <div class="rules-cards-stack">
+              <div class="rule-detail-card">
+                <div class="rule-card-top">
+                  <span class="badge badge-primary">Produits marge &gt; {{ data?.commission_media_buyer?.config?.seuil_marge || 40 }}%</span>
+                  <span class="rule-pct">{{ data?.commission_media_buyer?.config?.regle_ca || 10 }}% sur CA excédentaire</span>
+                </div>
+                <div class="rule-card-body">
+                  <div class="rule-stat">
+                    <span class="lbl">CA commissionné :</span>
+                    <span class="money">{{ formatAriary(data?.commission_media_buyer?.details?.marge_haute?.base_ca || 0) }}</span>
+                  </div>
+                  <div class="rule-stat">
+                    <span class="lbl">Commission :</span>
+                    <span class="money text-primary font-bold">+{{ formatAriary(data?.commission_media_buyer?.details?.marge_haute?.commission || 0) }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="rule-detail-card">
+                <div class="rule-card-top">
+                  <span class="badge badge-success">Produits marge &le; {{ data?.commission_media_buyer?.config?.seuil_marge || 40 }}%</span>
+                  <span class="rule-pct">{{ data?.commission_media_buyer?.config?.regle_benefice || 30 }}% sur Bénéfice excédentaire</span>
+                </div>
+                <div class="rule-card-body">
+                  <div class="rule-stat">
+                    <span class="lbl">Bénéfice commissionné :</span>
+                    <span class="money">{{ formatAriary(data?.commission_media_buyer?.details?.marge_basse?.base_benefice || 0) }}</span>
+                  </div>
+                  <div class="rule-stat">
+                    <span class="lbl">Commission :</span>
+                    <span class="money text-emerald font-bold">+{{ formatAriary(data?.commission_media_buyer?.details?.marge_basse?.commission || 0) }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="rule-total-bar">
+                <span class="total-lbl">Commission Media Buyer débloquée :</span>
+                <span class="total-val money" :class="data?.commission_media_buyer?.statut?.seuil_atteint ? 'text-amber' : 'text-muted-strikethrough'">
+                  {{ formatAriary(data?.commission_media_buyer?.commission_due || 0) }}
+                </span>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </template>
 
-    <!-- Charts Row -->
+    <!-- ================================================================
+         ROW 3 — CHARTS IMMEDIATELY ABOVE THE FOLD (1.75fr 1fr, 290px)
+         ================================================================ -->
     <div class="charts-grid">
-      <!-- Sales Evolution Chart -->
+      <!-- Left: Évolution des Ventes -->
       <div class="card chart-card">
         <div class="chart-header">
-          <h3>Évolution des Ventes</h3>
-          <span class="text-muted text-xs">Fréquence par date</span>
+          <div>
+            <h3>Évolution des Ventes</h3>
+            <span class="text-muted text-xs">Volume de ventes par date</span>
+          </div>
+          <span v-if="salesChartData.labels.length && !(loading && !hasLoadedOnce)" class="badge badge-neutral tabular-nums">
+            {{ formatNumber(salesChartData.labels.length) }} j
+          </span>
         </div>
-        <div class="chart-container" v-if="salesChartData.labels.length">
+        <div v-if="loading && !hasLoadedOnce" class="chart-skeleton">
+          <span class="skeleton-bar chart-skel-area"></span>
+        </div>
+        <div v-else-if="salesChartData.labels.length" class="chart-container">
           <Line :data="salesChartData" :options="lineChartOptions" />
         </div>
         <div v-else class="chart-empty">
@@ -736,14 +1004,33 @@
         </div>
       </div>
 
-      <!-- Payment Methods Distribution Chart -->
+      <!-- Right: Répartition par règlement (Slim Doughnut + Custom HTML Side Legend) -->
       <div class="card chart-card">
         <div class="chart-header">
-          <h3>Méthodes de Paiement</h3>
-          <span class="text-muted text-xs">Répartition des règlements</span>
+          <div>
+            <h3>Répartition par règlement</h3>
+            <span class="text-muted text-xs">Ventilation des encaissements</span>
+          </div>
         </div>
-        <div class="chart-container doughnut-container" v-if="paymentChartData.labels.length">
-          <Doughnut :data="paymentChartData" :options="doughnutChartOptions" />
+        <div v-if="loading && !hasLoadedOnce" class="chart-skeleton">
+          <span class="skeleton-bar chart-skel-area"></span>
+        </div>
+        <div v-else-if="paymentBreakdown.length" class="doughnut-layout">
+          <div class="doughnut-canvas-wrap">
+            <Doughnut :data="paymentChartData" :options="doughnutChartOptions" />
+            <div class="doughnut-center">
+              <span class="doughnut-center-val tabular-nums">{{ formatNumber(paymentTotalCount) }}</span>
+              <span class="doughnut-center-lbl">ventes</span>
+            </div>
+          </div>
+          <ul class="payment-legend-list" aria-label="Légende des règlements">
+            <li v-for="item in paymentBreakdown" :key="item.label" class="payment-legend-item">
+              <span class="legend-dot" :style="{ backgroundColor: item.color }"></span>
+              <span class="legend-name" :title="item.label">{{ item.label }}</span>
+              <span class="legend-count tabular-nums">{{ formatNumber(item.count) }}</span>
+              <span class="legend-pct tabular-nums">{{ item.pct }}%</span>
+            </li>
+          </ul>
         </div>
         <div v-else class="chart-empty">
           <p>Aucune transaction enregistrée.</p>
@@ -751,30 +1038,42 @@
       </div>
     </div>
 
-    <!-- Bottom Row: Top Products & Sellers Leaderboard -->
+    <!-- ================================================================
+         ROW 4 — BOTTOM 2-COLUMN OPERATIONAL GRID (1fr 1fr)
+         ================================================================ -->
     <div class="bottom-grid">
-      <!-- Top 5 Products -->
-      <div class="card">
-        <div class="section-title-box dash-section-header">
+      <!-- Left: Top Produits with 4px progress bars -->
+      <div class="card op-card">
+        <div class="op-card-header">
           <div class="title-with-icon">
-            <Package :size="20" class="text-primary" />
+            <Package :size="16" class="text-primary" />
             <h3>Top Produits</h3>
-            <span class="badge badge-neutral badge-xs">{{ sortedFilteredProducts.length }}</span>
+            <span class="badge badge-neutral tabular-nums">{{ formatNumber(sortedFilteredProducts.length) }}</span>
           </div>
 
-          <!-- Tools: Search + Sort toggles -->
           <div class="table-tools-row">
             <div class="table-search-box">
               <Search :size="13" class="search-ic text-muted" />
               <input
+                id="dash-product-search"
+                name="product_search"
                 v-model="productSearch"
                 type="text"
-                placeholder="Filtrer produit..."
+                placeholder="Filtrer..."
+                aria-label="Filtrer les produits"
                 class="table-search-input"
               />
-              <button v-if="productSearch" @click="productSearch = ''" class="btn-clear-search-sm">✕</button>
+              <button
+                v-if="productSearch"
+                type="button"
+                @click="productSearch = ''"
+                class="btn-clear-search-sm"
+                aria-label="Effacer la recherche produit"
+              >
+                <X :size="12" />
+              </button>
             </div>
-            <div class="top-prod-sort-btns">
+            <div class="top-prod-sort-btns" role="group" aria-label="Trier les produits">
               <button
                 type="button"
                 class="btn-sort-pill"
@@ -789,51 +1088,115 @@
                 class="btn-sort-pill"
                 :class="{ active: topProdSort === 'qty' }"
                 @click="topProdSort = 'qty'"
-                title="Trier par volume vendu"
+                title="Trier par quantité vendue"
               >
-                Par Quantité
+                Par Qté
               </button>
             </div>
           </div>
         </div>
 
-        <div v-if="sortedFilteredProducts.length" class="top-products-list">
-          <div v-for="(prod, idx) in sortedFilteredProducts" :key="prod.produit__id" class="product-item">
-            <div class="prod-rank">{{ idx + 1 }}</div>
-            <div class="prod-info">
-              <span class="prod-name">{{ prod.produit__nom }}</span>
-              <span class="prod-ca">{{ formatCurrency(prod.total_ca) }}</span>
-            </div>
-            <div class="prod-sales-badge">
-              <span>{{ prod.total_quantite }} vendus</span>
+        <div v-if="loading && !hasLoadedOnce" class="list-skeleton">
+          <span v-for="n in 5" :key="'ps-' + n" class="skeleton-bar list-skel-row"></span>
+        </div>
+        <div v-else-if="sortedFilteredProducts.length" class="top-products-list">
+          <div
+            v-for="(prod, idx) in sortedFilteredProducts.slice(0, 6)"
+            :key="prod.produit__id ?? idx"
+            class="product-item"
+          >
+            <div class="prod-rank tabular-nums" :class="{ 'prod-rank-top': idx < 3 }">{{ idx + 1 }}</div>
+            <div class="prod-main">
+              <div class="prod-line-top">
+                <span class="prod-name" :title="prod.produit__nom">{{ prod.produit__nom }}</span>
+                <span v-if="topProdSort === 'ca'" class="prod-metric money text-main">{{ formatAriary(prod.total_ca) }}</span>
+                <span v-else class="prod-metric tabular-nums text-emerald">{{ formatNumber(prod.total_quantite) }} vendus</span>
+              </div>
+              <div class="prod-progress-track">
+                <div
+                  class="prod-progress-fill"
+                  :style="{ width: `${getProductBarWidth(prod)}%` }"
+                ></div>
+              </div>
+              <div class="prod-line-meta">
+                <span v-if="topProdSort === 'ca'" class="tabular-nums">{{ formatNumber(prod.total_quantite) }} vendus</span>
+                <span v-else class="money">{{ formatAriary(prod.total_ca) }}</span>
+              </div>
             </div>
           </div>
         </div>
-        <div v-else class="text-muted text-sm py-4 text-center">
+        <div v-else class="empty-inline">
           {{ productSearch ? `Aucun produit trouvé pour "${productSearch}".` : 'Aucun produit vendu pour ces critères.' }}
         </div>
       </div>
 
-      <!-- Sellers Points Leaderboard -->
-      <div class="card">
-        <div class="section-title-box dash-section-header">
+      <!-- Right (SOLO_MODE): Dernières Ventes -->
+      <div v-if="SOLO_MODE" class="card op-card">
+        <div class="op-card-header">
           <div class="title-with-icon">
-            <Award :size="20" class="text-amber" />
+            <Receipt :size="16" class="text-primary" />
+            <h3>Dernières Ventes</h3>
+          </div>
+          <router-link to="/ventes" class="see-all-link">
+            <span>Voir tout</span>
+            <ArrowRight :size="13" />
+          </router-link>
+        </div>
+
+        <div v-if="loadingRecent && !hasLoadedRecentOnce" class="list-skeleton">
+          <span v-for="n in 5" :key="'rs-' + n" class="skeleton-bar list-skel-row"></span>
+        </div>
+        <div v-else-if="recentSales.length" class="recent-sales-list">
+          <div v-for="sale in recentSales" :key="sale.id" class="recent-sale-row">
+            <div class="rs-left">
+              <span class="rs-date tabular-nums">{{ formatShortDate(sale.date) }}</span>
+              <span class="rs-client" :title="sale.client?.nom || 'Client'">
+                {{ sale.client?.nom || 'Client inconnu' }}
+              </span>
+            </div>
+            <div class="rs-right">
+              <span v-if="sale.methode_paiement?.label" class="badge badge-neutral rs-pay-pill">
+                {{ sale.methode_paiement.label }}
+              </span>
+              <span class="money rs-amount">{{ formatAriary(sale.total) }}</span>
+            </div>
+          </div>
+        </div>
+        <div v-else class="empty-inline">
+          Aucune vente récente enregistrée.
+        </div>
+      </div>
+
+      <!-- Right (!SOLO_MODE): Classement des Vendeurs -->
+      <div v-else class="card op-card">
+        <div class="op-card-header">
+          <div class="title-with-icon">
+            <Award :size="16" class="text-amber" />
             <h3>Classement des Vendeurs</h3>
-            <span class="badge badge-neutral badge-xs">{{ filteredSellers.length }} commercial(aux)</span>
+            <span class="badge badge-neutral tabular-nums">{{ formatNumber(filteredSellers.length) }}</span>
           </div>
 
-          <!-- Search & Controls for Leaderboard -->
           <div class="table-tools-row">
             <div class="table-search-box">
               <Search :size="13" class="search-ic text-muted" />
               <input
+                id="dash-seller-search"
+                name="seller_search"
                 v-model="sellerSearch"
                 type="text"
                 placeholder="Rechercher vendeur..."
+                aria-label="Rechercher un vendeur"
                 class="table-search-input"
               />
-              <button v-if="sellerSearch" @click="sellerSearch = ''" class="btn-clear-search-sm">✕</button>
+              <button
+                v-if="sellerSearch"
+                type="button"
+                @click="sellerSearch = ''"
+                class="btn-clear-search-sm"
+                aria-label="Effacer la recherche vendeur"
+              >
+                <X :size="12" />
+              </button>
             </div>
           </div>
         </div>
@@ -842,64 +1205,65 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th class="cursor-pointer select-none" @click="toggleSellerSort('rank')">
+                <th class="cursor-pointer" @click="toggleSellerSort('rank')">
                   <div class="th-sort-wrap">
                     <span>Rang</span>
                     <ArrowUpDown :size="12" class="sort-icon" />
                   </div>
                 </th>
-                <th class="cursor-pointer select-none" @click="toggleSellerSort('name')">
+                <th class="cursor-pointer" @click="toggleSellerSort('name')">
                   <div class="th-sort-wrap">
                     <span>Vendeur / Affilié</span>
                     <ArrowUpDown :size="12" class="sort-icon" />
                   </div>
                 </th>
-                <th class="cursor-pointer select-none" @click="toggleSellerSort('ca')">
+                <th class="cursor-pointer" @click="toggleSellerSort('ca')">
                   <div class="th-sort-wrap">
-                    <span>Chiffre d'Affaires</span>
+                    <span>CA</span>
                     <ArrowUpDown :size="12" class="sort-icon" />
                   </div>
                 </th>
-                <th class="cursor-pointer select-none" @click="toggleSellerSort('sales')">
+                <th class="cursor-pointer" @click="toggleSellerSort('sales')">
                   <div class="th-sort-wrap">
                     <span>Ventes</span>
                     <ArrowUpDown :size="12" class="sort-icon" />
                   </div>
                 </th>
-                <th class="cursor-pointer select-none" @click="toggleSellerSort('points')">
+                <th class="cursor-pointer" @click="toggleSellerSort('points')">
                   <div class="th-sort-wrap">
                     <span>Habilitation</span>
                     <ArrowUpDown :size="12" class="sort-icon" />
                   </div>
                 </th>
-                <th style="text-align: right;">Action</th>
+                <th class="text-right">Action</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="(vendeur, idx) in sortedFilteredSellers" :key="vendeur.id">
                 <td>
-                  <span class="rank-pill" :class="'rank-' + (vendeur.originalRank || idx + 1)">#{{ vendeur.originalRank || idx + 1 }}</span>
+                  <span class="rank-pill tabular-nums" :class="'rank-' + (vendeur.originalRank || idx + 1)">#{{ vendeur.originalRank || idx + 1 }}</span>
                 </td>
                 <td>
                   <div class="font-bold">{{ vendeur.nom_complet }}</div>
                   <div class="text-xs text-muted">{{ vendeur.email }}</div>
                 </td>
                 <td>
-                  <span class="font-bold text-emerald">{{ formatCurrency(vendeur.chiffre_affaires) }}</span>
+                  <span class="money font-bold text-emerald">{{ formatAriary(vendeur.chiffre_affaires) }}</span>
                 </td>
-                <td>{{ vendeur.nombre_ventes }}</td>
+                <td class="tabular-nums">{{ formatNumber(vendeur.nombre_ventes) }}</td>
                 <td>
                   <span class="badge" :class="vendeur.points >= 50 ? 'badge-primary' : 'badge-neutral'">
-                    {{ vendeur.role }} ({{ vendeur.points }} pts)
+                    {{ vendeur.role }} ({{ formatNumber(vendeur.points) }} pts)
                   </span>
                 </td>
-                <td style="text-align: right;">
+                <td class="text-right">
                   <router-link
                     :to="'/ventes?vendeur=' + vendeur.id"
                     class="btn btn-secondary btn-xs"
                     title="Voir les ventes de ce vendeur"
                   >
-                    <span>Ventes ➔</span>
+                    <span>Ventes</span>
+                    <ArrowRight :size="12" />
                   </router-link>
                 </td>
               </tr>
@@ -914,339 +1278,355 @@
       </div>
     </div>
 
-    <!-- MODAL DE CONFIGURATION COMMISSION MEDIA BUYER (ADMIN UNIQUEMENT) -->
-    <div v-if="showConfigModal && isSuperAdmin" class="modal-backdrop" @click.self="showConfigModal = false">
-      <div class="modal-card">
-        <div class="modal-header">
-          <div class="flex items-center gap-2">
-            <Sliders :size="18" class="text-primary" />
-            <h3 class="font-bold text-base">Configuration Commission Media Buyer</h3>
-          </div>
-          <button @click="showConfigModal = false" class="btn-close" type="button">
-            <X :size="18" />
-          </button>
+    <!-- ================================================================
+         MODAL: CONFIGURATION COMMISSION MEDIA BUYER (!SOLO_MODE)
+         ================================================================ -->
+    <BaseModal
+      v-if="!SOLO_MODE && isSuperAdmin"
+      v-model="showConfigModal"
+      title="Configuration Commission Media Buyer"
+      subtitle="Définissez le budget publicitaire, les taux et les provenances éligibles."
+      size="md"
+    >
+      <form id="mb-config-form" @submit.prevent="saveCommissionConfig" class="modal-form-stack">
+        <div class="form-group mb-0">
+          <label for="mb-cout-pub" class="form-label">Coût publicité / Budget publicitaire (Ar)</label>
+          <input
+            id="mb-cout-pub"
+            name="cout_pub"
+            v-model.number="configForm.cout_pub"
+            type="number"
+            step="any"
+            min="0"
+            class="form-input"
+            placeholder="Ex: 500000"
+            required
+          />
+          <span class="form-hint">
+            Le compteur de commission démarre uniquement une fois ce montant rentabilisé.
+          </span>
         </div>
 
-        <form @submit.prevent="saveCommissionConfig" class="modal-body">
-          <div class="form-group mb-3">
-            <label class="form-label">Coût publicité / Budget publicitaire (Ar)</label>
+        <div class="form-row-2">
+          <div class="form-group mb-0">
+            <label for="mb-regle-ca" class="form-label">Taux com sur CA si marge &gt; seuil (%)</label>
             <input
-              v-model.number="configForm.cout_pub"
+              id="mb-regle-ca"
+              name="regle_ca"
+              v-model.number="configForm.regle_ca"
               type="number"
-              step="any"
+              step="0.1"
               min="0"
+              max="100"
               class="form-input"
-              placeholder="Ex: 500000"
               required
             />
-            <span class="form-help text-xs text-muted">
-              Le compteur de commission démarre uniquement une fois ce montant rentabilisé.
+            <span class="form-hint">Par défaut : 10%</span>
+          </div>
+          <div class="form-group mb-0">
+            <label for="mb-regle-benefice" class="form-label">Taux com sur Bénéfice si marge &le; seuil (%)</label>
+            <input
+              id="mb-regle-benefice"
+              name="regle_benefice"
+              v-model.number="configForm.regle_benefice"
+              type="number"
+              step="0.1"
+              min="0"
+              max="100"
+              class="form-input"
+              required
+            />
+            <span class="form-hint">Par défaut : 30%</span>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group mb-0">
+            <label for="mb-seuil-marge" class="form-label">Seuil de marge bénéficiaire (%)</label>
+            <input
+              id="mb-seuil-marge"
+              name="seuil_marge"
+              v-model.number="configForm.seuil_marge"
+              type="number"
+              step="0.1"
+              min="0"
+              max="100"
+              class="form-input"
+              required
+            />
+            <span class="form-hint">Strictement supérieur (défaut : 40%)</span>
+          </div>
+          <div class="form-group mb-0">
+            <label for="mb-base-recouvrement" class="form-label">Base de rentabilisation du coût pub</label>
+            <select id="mb-base-recouvrement" name="base_recouvrement" v-model="configForm.base_recouvrement" class="form-select">
+              <option value="benefice">Bénéfice brut (Recommandé)</option>
+              <option value="ca">Chiffre d'affaires</option>
+            </select>
+            <span class="form-hint">Montant servant à amortir le coût pub</span>
+          </div>
+        </div>
+
+        <div class="form-group mb-0">
+          <span class="form-label">Provenances éligibles aux commissions</span>
+          <div class="provenances-checkbox-grid">
+            <label
+              v-for="prov in provenancesList"
+              :key="prov.id"
+              :for="'mb-prov-' + prov.id"
+              class="prov-checkbox-label"
+            >
+              <input
+                :id="'mb-prov-' + prov.id"
+                name="mb_provenances"
+                type="checkbox"
+                :value="prov.id"
+                v-model="configForm.provenances"
+              />
+              <span>{{ prov.label }}</span>
+            </label>
+          </div>
+          <span class="form-hint">Seules les ventes issues de ces provenances génèrent des commissions.</span>
+        </div>
+
+        <div v-if="configError" class="alert-danger-box">
+          {{ configError }}
+        </div>
+      </form>
+
+      <template #footer>
+        <button @click="showConfigModal = false" type="button" class="btn btn-secondary">
+          Annuler
+        </button>
+        <button type="submit" form="mb-config-form" class="btn btn-primary" :disabled="savingConfig">
+          <span v-if="savingConfig">Enregistrement...</span>
+          <span v-else>Enregistrer les paramètres</span>
+        </button>
+      </template>
+    </BaseModal>
+
+    <!-- ================================================================
+         MODAL: CONFIGURATION & HISTORIQUE COMMISSION CM (!SOLO_MODE)
+         ================================================================ -->
+    <BaseModal
+      v-if="!SOLO_MODE && isSuperAdmin"
+      v-model="showCmConfigModal"
+      title="Règles &amp; Historique Commission CM"
+      subtitle="Gérez les règles successives du Gestionnaire de Communauté sans perdre l'historique."
+      size="lg"
+    >
+      <div class="cm-modal-stack">
+        <!-- Historique des règles -->
+        <div class="cm-rules-history-section">
+          <div class="cm-rules-history-header">
+            <div class="flex items-center gap-2">
+              <History :size="15" class="text-primary" />
+              <span class="font-semibold text-sm">Historique des règles ({{ cmRulesList.length }})</span>
+            </div>
+            <button type="button" class="btn btn-primary btn-xs" @click="startNewCmRule">
+              <Plus :size="13" />
+              <span>Nouvelle règle CM</span>
+            </button>
+          </div>
+
+          <div v-if="loadingCmRules" class="text-xs text-muted py-4 text-center">
+            Chargement des règles...
+          </div>
+          <div v-else-if="cmRulesList.length === 0" class="text-xs text-muted py-4 text-center">
+            Aucune règle CM enregistrée. Créez-en une ci-dessous.
+          </div>
+          <div v-else class="cm-rules-list">
+            <div
+              v-for="rule in cmRulesList"
+              :key="rule.id"
+              class="cm-rule-item"
+              :class="{ 'is-selected': editingCmRuleId === rule.id, 'is-inactive': !rule.is_active }"
+            >
+              <div class="cm-rule-item-main" @click="editCmRule(rule)">
+                <div class="cm-rule-item-top">
+                  <span class="cm-rule-name">{{ rule.nom || `Règle CM #${rule.id}` }}</span>
+                  <span class="badge" :class="getCmRuleStatus(rule).badgeClass">
+                    {{ getCmRuleStatus(rule).label }}
+                  </span>
+                  <span class="badge badge-primary tabular-nums">{{ rule.taux_commission }}%</span>
+                </div>
+                <div class="cm-rule-item-meta text-xs text-muted">
+                  <span>{{ formatCmPeriod(rule.date_debut, rule.date_fin) }}</span>
+                  <span>·</span>
+                  <span>{{ getRuleProvenancesLabel(rule) }}</span>
+                </div>
+              </div>
+              <div class="cm-rule-item-actions">
+                <button
+                  type="button"
+                  class="btn-icon"
+                  title="Modifier cette règle"
+                  aria-label="Modifier cette règle"
+                  @click="editCmRule(rule)"
+                >
+                  <Pencil :size="13" />
+                </button>
+                <button
+                  type="button"
+                  class="btn-icon btn-icon-danger"
+                  title="Supprimer cette règle"
+                  aria-label="Supprimer cette règle"
+                  :disabled="deletingCmRuleId === rule.id"
+                  @click="deleteCmRule(rule)"
+                >
+                  <Trash2 :size="13" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <hr class="cm-modal-divider" />
+
+        <!-- Formulaire Création / Édition -->
+        <form id="cm-config-form" @submit.prevent="saveCmConfig" class="modal-form-stack">
+          <div class="cm-form-mode-banner">
+            <span class="font-semibold text-sm">
+              {{ editingCmRuleId ? `Modifier : ${cmConfigForm.nom || 'Règle #' + editingCmRuleId}` : 'Ajouter une nouvelle règle CM' }}
+            </span>
+            <span class="text-xs text-muted">
+              {{ editingCmRuleId ? 'Pour clôturer cet ancien CM, renseignez une date de fin.' : "Les anciennes règles restent conservées dans l'historique." }}
             </span>
           </div>
 
-          <div class="form-row-2 mb-3">
-            <div class="form-group">
-              <label class="form-label">Taux com sur CA si marge &gt; seuil (%)</label>
+          <div class="form-row-2">
+            <div class="form-group mb-0">
+              <label for="cm-nom" class="form-label">Nom / Libellé du CM</label>
               <input
-                v-model.number="configForm.regle_ca"
-                type="number"
-                step="0.1"
-                min="0"
-                max="100"
+                id="cm-nom"
+                name="cm_nom"
+                v-model="cmConfigForm.nom"
+                type="text"
                 class="form-input"
-                required
+                placeholder="Ex: CM 1 - Sarah"
               />
-              <span class="text-xs text-muted">Actuellement : 10%</span>
+              <span class="form-hint">Identifie chaque CM dans l'historique</span>
             </div>
-            <div class="form-group">
-              <label class="form-label">Taux com sur Bénéfice si marge &le; seuil (%)</label>
+
+            <div class="form-group mb-0">
+              <label for="cm-taux" class="form-label">Taux de commission sur marge (%)</label>
               <input
-                v-model.number="configForm.regle_benefice"
+                id="cm-taux"
+                name="cm_taux_commission"
+                v-model.number="cmConfigForm.taux_commission"
                 type="number"
                 step="0.1"
                 min="0"
                 max="100"
                 class="form-input"
+                placeholder="20"
                 required
               />
-              <span class="text-xs text-muted">Actuellement : 30%</span>
+              <span class="form-hint">Par défaut : 20% du bénéfice brut</span>
             </div>
           </div>
 
-          <div class="form-row-2 mb-3">
-            <div class="form-group">
-              <label class="form-label">Seuil de marge bénéficiaire (%)</label>
+          <div class="form-row-2">
+            <div class="form-group mb-0">
+              <label for="cm-date-debut" class="form-label">Date de début (à partir du)</label>
               <input
-                v-model.number="configForm.seuil_marge"
-                type="number"
-                step="0.1"
-                min="0"
-                max="100"
+                id="cm-date-debut"
+                name="cm_date_debut"
+                v-model="cmConfigForm.date_debut"
+                type="date"
                 class="form-input"
                 required
               />
-              <span class="text-xs text-muted">Strictement supérieur (Actuellement : 40%)</span>
+              <span class="form-hint">Ventes prises en compte dès cette date incluse</span>
             </div>
-            <div class="form-group">
-              <label class="form-label">Base de rentabilisation du coût pub</label>
-              <select v-model="configForm.base_recouvrement" class="form-select">
-                <option value="benefice">Bénéfice brut (Recommandé)</option>
-                <option value="ca">Chiffre d'affaires</option>
-              </select>
-              <span class="text-xs text-muted">Montant généré servant à amortir le coût pub</span>
+
+            <div class="form-group mb-0">
+              <div class="flex items-center justify-between">
+                <label for="cm-date-fin" class="form-label">Date de fin (jusqu'au)</label>
+                <button
+                  v-if="cmConfigForm.date_fin"
+                  type="button"
+                  class="btn-link-xs"
+                  @click="cmConfigForm.date_fin = ''"
+                >
+                  Retirer la fin
+                </button>
+              </div>
+              <input
+                id="cm-date-fin"
+                name="cm_date_fin"
+                v-model="cmConfigForm.date_fin"
+                type="date"
+                :min="cmConfigForm.date_debut || undefined"
+                class="form-input"
+              />
+              <span class="form-hint">Optionnel — laisser vide si toujours en cours</span>
             </div>
           </div>
 
-          <div class="form-group mb-3">
-            <label class="form-label">Provenances éligibles aux commissions</label>
+          <div class="form-group mb-0">
+            <span class="form-label">Canaux d'acquisition / Provenances éligibles</span>
             <div class="provenances-checkbox-grid">
               <label
                 v-for="prov in provenancesList"
                 :key="prov.id"
+                :for="'cm-prov-' + prov.id"
                 class="prov-checkbox-label"
               >
                 <input
+                  :id="'cm-prov-' + prov.id"
+                  name="cm_provenances"
                   type="checkbox"
                   :value="prov.id"
-                  v-model="configForm.provenances"
+                  v-model="cmConfigForm.provenances"
                 />
                 <span>{{ prov.label }}</span>
               </label>
             </div>
-            <span class="text-xs text-muted">Seules les ventes issues de ces provenances génèrent des commissions (ex: Facebook, WhatsApp).</span>
+            <span class="form-hint">Aucun coché = tous les canaux.</span>
           </div>
 
-          <div v-if="configError" class="alert alert-danger mb-3">
-            {{ configError }}
+          <div class="form-row-2">
+            <div class="form-group mb-0">
+              <label for="cm-notes" class="form-label">Notes / Instructions</label>
+              <input
+                id="cm-notes"
+                name="cm_notes"
+                v-model="cmConfigForm.notes"
+                type="text"
+                class="form-input"
+                placeholder="Ex: Commission 20% sur la marge Facebook/WhatsApp"
+              />
+            </div>
+
+            <div class="form-group mb-0 cm-active-toggle-group">
+              <span class="form-label">Statut</span>
+              <label for="cm-is-active" class="cm-active-checkbox">
+                <input id="cm-is-active" name="cm_is_active" type="checkbox" v-model="cmConfigForm.is_active" />
+                <span>Règle active (prise en compte)</span>
+              </label>
+            </div>
           </div>
 
-          <div class="modal-footer">
-            <button @click="showConfigModal = false" type="button" class="btn btn-secondary">
-              Annuler
-            </button>
-            <button type="submit" class="btn btn-primary" :disabled="savingConfig">
-              <span v-if="savingConfig">Enregistrement...</span>
-              <span v-else>Enregistrer les paramètres</span>
-            </button>
+          <div v-if="cmConfigError" class="alert-danger-box">
+            {{ cmConfigError }}
+          </div>
+
+          <div v-if="cmConfigSuccess" class="alert-success-box">
+            {{ cmConfigSuccess }}
           </div>
         </form>
       </div>
-    </div>
 
-    <!-- MODAL DE CONFIGURATION & HISTORIQUE COMMISSION GESTIONNAIRE DE COMMUNAUTÉ (ADMIN UNIQUEMENT) -->
-    <div v-if="showCmConfigModal && isSuperAdmin" class="modal-backdrop" @click.self="showCmConfigModal = false">
-      <div class="modal-card modal-card-cm">
-        <div class="modal-header">
-          <div class="flex items-center gap-2">
-            <Award :size="18" class="text-indigo" />
-            <h3 class="font-bold text-base">Règles & Historique Commission CM</h3>
-          </div>
-          <button @click="showCmConfigModal = false" class="btn-close" type="button">
-            <X :size="18" />
-          </button>
-        </div>
-
-        <div class="modal-body cm-modal-body">
-          <!-- Liste / Historique des règles -->
-          <div class="cm-rules-history-section">
-            <div class="cm-rules-history-header">
-              <div class="flex items-center gap-2">
-                <History :size="15" class="text-indigo" />
-                <span class="font-semibold text-sm">Historique des règles ({{ cmRulesList.length }})</span>
-              </div>
-              <button type="button" class="btn btn-primary btn-xs" @click="startNewCmRule">
-                <Plus :size="14" />
-                <span>Nouvelle règle CM</span>
-              </button>
-            </div>
-
-            <div v-if="loadingCmRules" class="text-xs text-muted py-3 text-center">
-              Chargement des règles...
-            </div>
-            <div v-else-if="cmRulesList.length === 0" class="text-xs text-muted py-3 text-center">
-              Aucune règle CM enregistrée. Créez-en une ci-dessous.
-            </div>
-            <div v-else class="cm-rules-list">
-              <div
-                v-for="rule in cmRulesList"
-                :key="rule.id"
-                class="cm-rule-item"
-                :class="{ 'is-selected': editingCmRuleId === rule.id, 'is-inactive': !rule.is_active }"
-              >
-                <div class="cm-rule-item-main" @click="editCmRule(rule)">
-                  <div class="cm-rule-item-top">
-                    <span class="cm-rule-name">{{ rule.nom || `Règle CM #${rule.id}` }}</span>
-                    <span class="badge" :class="getCmRuleStatus(rule).badgeClass">
-                      {{ getCmRuleStatus(rule).label }}
-                    </span>
-                    <span class="badge badge-indigo">{{ rule.taux_commission }}%</span>
-                  </div>
-                  <div class="cm-rule-item-meta text-xs text-muted">
-                    <span>{{ formatCmPeriod(rule.date_debut, rule.date_fin) }}</span>
-                    <span>•</span>
-                    <span>{{ getRuleProvenancesLabel(rule) }}</span>
-                  </div>
-                </div>
-                <div class="cm-rule-item-actions">
-                  <button
-                    type="button"
-                    class="btn-icon-sm"
-                    title="Modifier cette règle"
-                    @click="editCmRule(rule)"
-                  >
-                    <Pencil :size="14" />
-                  </button>
-                  <button
-                    type="button"
-                    class="btn-icon-sm btn-icon-danger"
-                    title="Supprimer cette règle"
-                    :disabled="deletingCmRuleId === rule.id"
-                    @click="deleteCmRule(rule)"
-                  >
-                    <Trash2 :size="14" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <hr class="cm-modal-divider" />
-
-          <!-- Formulaire Création / Édition -->
-          <form @submit.prevent="saveCmConfig" class="cm-rule-form">
-            <div class="cm-form-mode-banner">
-              <span class="font-semibold text-sm">
-                {{ editingCmRuleId ? `Modifier : ${cmConfigForm.nom || 'Règle #' + editingCmRuleId}` : 'Ajouter une nouvelle règle CM' }}
-              </span>
-              <span class="text-xs text-muted">
-                {{ editingCmRuleId ? 'Pour clôturer cet ancien CM, renseignez une date de fin.' : 'Les anciennes règles restent conservées dans l\'historique.' }}
-              </span>
-            </div>
-
-            <div class="form-row-2 mb-3">
-              <div class="form-group">
-                <label class="form-label">Nom / Libellé du CM</label>
-                <input
-                  v-model="cmConfigForm.nom"
-                  type="text"
-                  class="form-input"
-                  placeholder="Ex: CM 1 - Sarah"
-                />
-                <span class="text-xs text-muted">Permet d'identifier facilement chaque CM dans l'historique</span>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">Taux de commission sur marge (%)</label>
-                <input
-                  v-model.number="cmConfigForm.taux_commission"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="100"
-                  class="form-input"
-                  placeholder="20"
-                  required
-                />
-                <span class="text-xs text-muted">Par défaut : 20% du bénéfice brut</span>
-              </div>
-            </div>
-
-            <div class="form-row-2 mb-3">
-              <div class="form-group">
-                <label class="form-label">Date de début (à partir du)</label>
-                <input
-                  v-model="cmConfigForm.date_debut"
-                  type="date"
-                  class="form-input"
-                  required
-                />
-                <span class="text-xs text-muted">Ventes prises en compte dès cette date incluse</span>
-              </div>
-
-              <div class="form-group">
-                <div class="flex items-center justify-between">
-                  <label class="form-label">Date de fin (jusqu'au)</label>
-                  <button
-                    v-if="cmConfigForm.date_fin"
-                    type="button"
-                    class="btn-link-xs"
-                    @click="cmConfigForm.date_fin = ''"
-                  >
-                    Retirer la fin
-                  </button>
-                </div>
-                <input
-                  v-model="cmConfigForm.date_fin"
-                  type="date"
-                  :min="cmConfigForm.date_debut || undefined"
-                  class="form-input"
-                />
-                <span class="text-xs text-muted">Optionnel — laisser vide si la règle est toujours en cours</span>
-              </div>
-            </div>
-
-            <div class="form-group mb-3">
-              <label class="form-label">Canaux d'acquisition / Provenances éligibles</label>
-              <div class="provenances-checkbox-grid">
-                <label
-                  v-for="prov in provenancesList"
-                  :key="prov.id"
-                  class="prov-checkbox-label"
-                >
-                  <input
-                    type="checkbox"
-                    :value="prov.id"
-                    v-model="cmConfigForm.provenances"
-                  />
-                  <span>{{ prov.label }}</span>
-                </label>
-              </div>
-              <span class="text-xs text-muted">
-                Cochez les canaux générant des commissions (ex: Facebook, WhatsApp). Aucun coché = tous les canaux.
-              </span>
-            </div>
-
-            <div class="form-row-2 mb-3">
-              <div class="form-group">
-                <label class="form-label">Notes / Instructions</label>
-                <input
-                  v-model="cmConfigForm.notes"
-                  type="text"
-                  class="form-input"
-                  placeholder="Ex: Commission 20% sur la marge Facebook/WhatsApp"
-                />
-              </div>
-
-              <div class="form-group cm-active-toggle-group">
-                <label class="form-label">Statut</label>
-                <label class="cm-active-checkbox">
-                  <input type="checkbox" v-model="cmConfigForm.is_active" />
-                  <span>Règle active (prise en compte dans les calculs)</span>
-                </label>
-              </div>
-            </div>
-
-            <div v-if="cmConfigError" class="alert alert-danger mb-3">
-              {{ cmConfigError }}
-            </div>
-
-            <div v-if="cmConfigSuccess" class="alert alert-success mb-3">
-              {{ cmConfigSuccess }}
-            </div>
-
-            <div class="modal-footer">
-              <button @click="showCmConfigModal = false" type="button" class="btn btn-secondary">
-                Fermer
-              </button>
-              <button type="submit" class="btn btn-primary" :disabled="savingCmConfig">
-                <span v-if="savingCmConfig">Enregistrement...</span>
-                <span v-else>{{ editingCmRuleId ? 'Enregistrer les modifications' : 'Ajouter cette règle' }}</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+      <template #footer>
+        <button @click="showCmConfigModal = false" type="button" class="btn btn-secondary">
+          Fermer
+        </button>
+        <button type="submit" form="cm-config-form" class="btn btn-primary" :disabled="savingCmConfig">
+          <span v-if="savingCmConfig">Enregistrement...</span>
+          <span v-else>{{ editingCmRuleId ? 'Enregistrer les modifications' : 'Ajouter cette règle' }}</span>
+        </button>
+      </template>
+    </BaseModal>
   </div>
 </template>
 
@@ -1272,8 +1652,7 @@ import {
   Check,
   X,
   ArrowUpDown,
-  ChevronUp,
-  ChevronDown,
+  ArrowRight,
   Search,
   Receipt,
   Wallet,
@@ -1284,12 +1663,17 @@ import {
   Pencil,
   Trash2,
   History,
+  Layers,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
 } from '@lucide/vue'
 import {
   Chart as ChartJS,
   Title,
   Tooltip,
   Legend,
+  Filler,
   BarElement,
   CategoryScale,
   LinearScale,
@@ -1299,18 +1683,22 @@ import {
 } from 'chart.js'
 import { Line, Doughnut } from 'vue-chartjs'
 import apiClient from '../api/client'
+import { SOLO_MODE } from '../config'
+import { formatAriary, formatNumber } from '../utils/formatters'
+import { useToast } from '../composables/useToast'
 import { useAuth } from '../composables/useAuth'
+import { useTheme } from '../composables/useTheme'
+import BaseModal from '../components/BaseModal.vue'
 import MultiSelectDropdown from '../components/MultiSelectDropdown.vue'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import { getProvenanceStyle } from '../utils/provenanceHelper'
 
-const { user, isSuperAdmin, isMediaBuyer, isCommunityManager } = useAuth()
-
-// Register Chart.js elements
+// Register Chart.js elements including Filler for soft area fill
 ChartJS.register(
   Title,
   Tooltip,
   Legend,
+  Filler,
   BarElement,
   CategoryScale,
   LinearScale,
@@ -1319,7 +1707,26 @@ ChartJS.register(
   ArcElement
 )
 
+const PAYMENT_PALETTE = [
+  '#0EA5E9',
+  '#10B981',
+  '#F59E0B',
+  '#64748B',
+  '#F43F5E',
+  '#38BDF8',
+  '#94A3B8',
+]
+
+const toast = useToast()
+const { user, isSuperAdmin, isMediaBuyer, isCommunityManager } = useAuth()
+const { isLight } = useTheme()
+
 const loading = ref(false)
+const hasLoadedOnce = ref(false)
+const loadingRecent = ref(false)
+const hasLoadedRecentOnce = ref(false)
+const recentSales = ref([])
+
 const vendorsList = ref([])
 const paymentMethods = ref([])
 const clientsList = ref([])
@@ -1335,16 +1742,47 @@ const filters = ref({
   provenances: [],
 })
 
-// Search & Sort state for Dashboard components
+// Search & Sort state
 const sellerSearch = ref('')
-const sellerSortField = ref('rank') // 'rank', 'name', 'ca', 'sales', 'points'
-const sellerSortDir = ref('asc') // 'asc' or 'desc'
+const sellerSortField = ref('rank')
+const sellerSortDir = ref('asc')
 
 const productSearch = ref('')
-const topProdSort = ref('ca') // 'ca' or 'qty'
+const topProdSort = ref('ca')
+
+const data = ref({
+  kpis: { chiffre_affaires: 0, marge_nette: 0, nombre_ventes: 0, total_remises: 0, commission_cm: 0, commission_media_buyer: 0, revenu_net: 0 },
+  admin_finance: null,
+  commission_cm: null,
+  commission_media_buyer: null,
+  revenu_net: 0,
+  evolution_ventes: [],
+  repartition_paiements: [],
+  top_produits: [],
+  classement_vendeurs: []
+})
+
+// Derived Solo KPI metrics
+const totalRevenue = computed(() => Number(data.value?.kpis?.chiffre_affaires) || 0)
+const totalDiscounts = computed(() => Number(data.value?.kpis?.total_remises) || 0)
+const netMargin = computed(() => Number(data.value?.kpis?.marge_nette) || 0)
+const salesCount = computed(() => Number(data.value?.kpis?.nombre_ventes) || 0)
+const purchaseCost = computed(() => Math.max(0, totalRevenue.value - netMargin.value))
+const marginRate = computed(() =>
+  totalRevenue.value > 0 ? ((netMargin.value / totalRevenue.value) * 100).toFixed(1) : '0.0'
+)
+const costRatio = computed(() =>
+  totalRevenue.value > 0 ? ((purchaseCost.value / totalRevenue.value) * 100).toFixed(1) : '0.0'
+)
+const avgBasket = computed(() =>
+  salesCount.value > 0 ? totalRevenue.value / salesCount.value : 0
+)
+const hasMediaBuyerCommission = computed(() =>
+  (Number(data.value?.commission_media_buyer?.commission_due) || 0) > 0
+)
 
 const vendorFilterOptions = computed(() => {
-  const list = [{ id: '', label: "👥 Toute l'équipe (Global)" }]
+  const list = [{ id: '', label: "Toute l'équipe (Global)" }]
   vendorsList.value.forEach(u => {
     list.push({
       id: u.id,
@@ -1361,7 +1799,7 @@ const clientFilterOptions = computed(() => {
     list.push({
       id: c.id,
       label: c.nom,
-      subtitle: c.numero || c.email || (c.provenance?.label ? `🌐 ${c.provenance.label}` : '')
+      subtitle: c.numero || c.email || c.provenance?.label || ''
     })
   })
   return list
@@ -1430,24 +1868,28 @@ const sortedFilteredProducts = computed(() => {
   return list
 })
 
-const data = ref({
-  kpis: { chiffre_affaires: 0, marge_nette: 0, nombre_ventes: 0, commission_cm: 0, commission_media_buyer: 0, revenu_net: 0 },
-  admin_finance: null,
-  commission_cm: null,
-  commission_media_buyer: null,
-  revenu_net: 0,
-  evolution_ventes: [],
-  repartition_paiements: [],
-  top_produits: [],
-  classement_vendeurs: []
+const topProductMaxValue = computed(() => {
+  const list = sortedFilteredProducts.value
+  if (!list.length) return 1
+  if (topProdSort.value === 'qty') {
+    return Math.max(1, ...list.map(p => Number(p.total_quantite) || 0))
+  }
+  return Math.max(1, ...list.map(p => Number(p.total_ca) || 0))
 })
+
+function getProductBarWidth(prod) {
+  const value = topProdSort.value === 'qty'
+    ? (Number(prod.total_quantite) || 0)
+    : (Number(prod.total_ca) || 0)
+  return Math.max(4, Math.min(100, Math.round((value / topProductMaxValue.value) * 100)))
+}
 
 const hasActiveFilters = computed(() => {
   return !!(
-    filters.value.vendeur ||
+    (!SOLO_MODE && filters.value.vendeur) ||
     filters.value.periode !== 'all' ||
     filters.value.methodes_paiement?.length ||
-    filters.value.client ||
+    (!SOLO_MODE && filters.value.client) ||
     filters.value.provenances?.length
   )
 })
@@ -1464,7 +1906,6 @@ const activeClientName = computed(() => {
   return c ? c.nom : ''
 })
 
-// Options formatées pour MultiSelectDropdown
 const provenanceOptions = computed(() => {
   return provenancesList.value.map(p => {
     const st = getProvenanceStyle(p.label)
@@ -1486,8 +1927,8 @@ const paymentMethodOptions = computed(() => {
     id: m.id,
     label: m.label,
     color: {
-      dot: '#10b981',
-      text: '#10b981'
+      dot: '#10B981',
+      text: '#34D399'
     }
   }))
 })
@@ -1533,6 +1974,15 @@ function getPaymentMethodLabel(id) {
   return m ? m.label : ''
 }
 
+function getProvenanceBadgeInlineStyle(label) {
+  const st = getProvenanceStyle(label)
+  return {
+    backgroundColor: st.bg,
+    color: st.text,
+    border: `1px solid ${st.border}`
+  }
+}
+
 function getProvenanceChipStyle(prov) {
   const isSelected = filters.value.provenances.includes(prov.id)
   const st = getProvenanceStyle(prov.label)
@@ -1540,8 +1990,7 @@ function getProvenanceChipStyle(prov) {
     return {
       backgroundColor: st.bg,
       borderColor: st.border,
-      color: st.text,
-      boxShadow: `0 0 10px ${st.border}`
+      color: st.text
     }
   }
   return {}
@@ -1550,86 +1999,149 @@ function getProvenanceChipStyle(prov) {
 const activePeriodLabel = computed(() => {
   switch (filters.value.periode) {
     case 'today': return "Aujourd'hui"
-    case '7d': return "7 derniers jours"
-    case 'month': return "Ce mois-ci"
+    case '7d': return '7 derniers jours'
+    case 'month': return 'Ce mois-ci'
     case 'custom':
       if (filters.value.date_debut && filters.value.date_fin) {
         return `Du ${filters.value.date_debut} au ${filters.value.date_fin}`
       }
-      return "Dates personnalisées"
-    default: return ""
+      return 'Dates personnalisées'
+    default: return ''
   }
 })
 
-// Line chart data
+// Line / Area chart data (theme-reactive)
 const salesChartData = computed(() => {
   const evols = data.value.evolution_ventes || []
+  const light = isLight.value
+  const lineColor = light ? '#0891B2' : '#0EA5E9'
   return {
     labels: evols.map(e => e.jour),
     datasets: [
       {
-        label: 'Nombre de ventes',
+        label: 'Ventes',
         data: evols.map(e => e.nb_ventes),
-        borderColor: '#00d2ff',
-        backgroundColor: 'rgba(0, 210, 255, 0.18)',
+        borderColor: lineColor,
+        backgroundColor: light ? 'rgba(0, 210, 255, 0.14)' : 'rgba(14, 165, 233, 0.14)',
+        borderWidth: 2,
         tension: 0.35,
         fill: true,
-        pointBackgroundColor: '#00e5ff',
-        pointRadius: 4,
+        pointBackgroundColor: lineColor,
+        pointBorderColor: light ? '#FFFFFF' : '#0F172A',
+        pointBorderWidth: 1.5,
+        pointRadius: 3.5,
+        pointHoverRadius: 5.5,
       }
     ]
   }
 })
 
-const lineChartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: { display: false }
-  },
-  scales: {
-    x: {
-      grid: { color: 'rgba(255, 255, 255, 0.05)' },
-      ticks: { color: '#94a3b8', font: { size: 11 } }
+const lineChartOptions = computed(() => {
+  const light = isLight.value
+  const tickColor = light ? '#5B6B82' : '#7C8EA6'
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: {
+      mode: 'index',
+      intersect: false,
     },
-    y: {
-      grid: { color: 'rgba(255, 255, 255, 0.05)' },
-      ticks: { color: '#94a3b8', stepSize: 1, font: { size: 11 } }
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: light ? '#FFFFFF' : '#151F33',
+        borderColor: light ? 'rgba(15, 23, 42, 0.14)' : 'rgba(148, 163, 184, 0.2)',
+        borderWidth: 1,
+        titleColor: light ? '#0F172A' : '#F1F5F9',
+        bodyColor: light ? '#0F172A' : '#F1F5F9',
+        padding: 10,
+        cornerRadius: 8,
+        displayColors: false,
+        callbacks: {
+          label: (ctx) => `${formatNumber(ctx.parsed.y)} vente(s)`
+        }
+      }
+    },
+    scales: {
+      x: {
+        border: { display: false },
+        grid: { display: false },
+        ticks: { color: tickColor, font: { size: 11 }, maxRotation: 0, autoSkipPadding: 14 }
+      },
+      y: {
+        beginAtZero: true,
+        border: { display: false, dash: [4, 4] },
+        grid: { color: light ? 'rgba(15, 23, 42, 0.07)' : 'rgba(148, 163, 184, 0.08)', tickLength: 0 },
+        ticks: { color: tickColor, precision: 0, font: { size: 11 }, padding: 6 }
+      }
     }
   }
-}
+})
 
-// Doughnut chart data
-const paymentChartData = computed(() => {
+// Payment breakdown + slim doughnut
+const paymentTotalCount = computed(() => {
   const payments = data.value.repartition_paiements || []
+  return payments.reduce((sum, p) => sum + (Number(p.nb_ventes) || 0), 0)
+})
+
+const paymentBreakdown = computed(() => {
+  const payments = data.value.repartition_paiements || []
+  const total = paymentTotalCount.value || 1
+  return payments.map((p, idx) => {
+    const count = Number(p.nb_ventes) || 0
+    return {
+      label: p.methode_paiement__label || 'Autre',
+      count,
+      pct: Math.round((count / total) * 100),
+      color: PAYMENT_PALETTE[idx % PAYMENT_PALETTE.length]
+    }
+  })
+})
+
+const paymentChartData = computed(() => {
+  const items = paymentBreakdown.value
   return {
-    labels: payments.map(p => p.methode_paiement__label),
+    labels: items.map(i => i.label),
     datasets: [
       {
-        data: payments.map(p => p.nb_ventes),
-        backgroundColor: [
-          '#00d2ff',
-          '#10b981',
-          '#f59e0b',
-          '#0284c7',
-          '#ec4899',
-        ],
-        borderWidth: 0,
+        data: items.map(i => i.count),
+        backgroundColor: items.map(i => i.color),
+        borderColor: isLight.value ? '#FFFFFF' : '#0F172A',
+        borderWidth: 2,
+        hoverOffset: 4,
       }
     ]
   }
 })
 
-const doughnutChartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      position: 'bottom',
-      labels: { color: '#e2e8f0', padding: 15, font: { size: 12 } }
+const doughnutChartOptions = computed(() => {
+  const light = isLight.value
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '72%',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: light ? '#FFFFFF' : '#151F33',
+        borderColor: light ? 'rgba(15, 23, 42, 0.14)' : 'rgba(148, 163, 184, 0.2)',
+        borderWidth: 1,
+        titleColor: light ? '#0F172A' : '#F1F5F9',
+        bodyColor: light ? '#0F172A' : '#F1F5F9',
+        padding: 10,
+        cornerRadius: 8,
+        callbacks: {
+          label: (ctx) => {
+            const val = Number(ctx.parsed) || 0
+            const total = paymentTotalCount.value || 1
+            const pct = Math.round((val / total) * 100)
+            return `${formatNumber(val)} vente(s) (${pct}%)`
+          }
+        }
+      }
     }
   }
-}
+})
 
 const pad = (n) => String(n).padStart(2, '0')
 const formatLocalDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -1651,11 +2163,18 @@ function setPeriodPreset(preset) {
     filters.value.date_debut = formatLocalDate(firstDay)
     filters.value.date_fin = formatLocalDate(now)
   } else {
-    // all
     filters.value.date_debut = ''
     filters.value.date_fin = ''
   }
   loadDashboard()
+}
+
+function toggleCustomDates() {
+  if (filters.value.periode === 'custom') {
+    setPeriodPreset('all')
+  } else {
+    filters.value.periode = 'custom'
+  }
 }
 
 function onCustomDateChange() {
@@ -1692,18 +2211,41 @@ function resetFilters() {
 
 async function fetchDependencies() {
   try {
-    const [uRes, mRes, cRes, pRes] = await Promise.all([
-      apiClient.get('/auth/users/').catch(() => ({ data: [] })),
+    const requests = [
       apiClient.get('/ventes/methodes-paiement/').catch(() => ({ data: [] })),
-      apiClient.get('/clients/').catch(() => ({ data: [] })),
-      apiClient.get('/clients/provenances/').catch(() => ({ data: [] }))
-    ])
-    vendorsList.value = uRes.data.results || uRes.data || []
-    paymentMethods.value = mRes.data.results || mRes.data || []
-    clientsList.value = cRes.data.results || cRes.data || []
-    provenancesList.value = pRes.data.results || pRes.data || []
+      apiClient.get('/clients/provenances/').catch(() => ({ data: [] })),
+    ]
+    if (!SOLO_MODE) {
+      requests.push(
+        apiClient.get('/auth/users/').catch(() => ({ data: [] })),
+        apiClient.get('/clients/').catch(() => ({ data: [] }))
+      )
+    }
+    const results = await Promise.all(requests)
+    paymentMethods.value = results[0].data.results || results[0].data || []
+    provenancesList.value = results[1].data.results || results[1].data || []
+    if (!SOLO_MODE) {
+      vendorsList.value = results[2].data.results || results[2].data || []
+      clientsList.value = results[3].data.results || results[3].data || []
+    }
   } catch (err) {
     console.error('Erreur chargement dépendances dashboard:', err)
+  }
+}
+
+async function fetchRecentSales() {
+  if (!SOLO_MODE) return
+  loadingRecent.value = true
+  try {
+    const res = await apiClient.get('/ventes/?ordering=-date')
+    const raw = res.data?.results ?? res.data
+    recentSales.value = Array.isArray(raw) ? raw.slice(0, 7) : []
+  } catch (err) {
+    console.error('Erreur chargement dernières ventes:', err)
+    recentSales.value = []
+  } finally {
+    loadingRecent.value = false
+    hasLoadedRecentOnce.value = true
   }
 }
 
@@ -1711,10 +2253,10 @@ async function loadDashboard() {
   loading.value = true
   try {
     const params = {}
-    if (filters.value.vendeur) params.vendeur = filters.value.vendeur
+    if (!SOLO_MODE && filters.value.vendeur) params.vendeur = filters.value.vendeur
     if (filters.value.date_debut) params.date_debut = filters.value.date_debut
     if (filters.value.date_fin) params.date_fin = filters.value.date_fin
-    if (filters.value.client) params.client = filters.value.client
+    if (!SOLO_MODE && filters.value.client) params.client = filters.value.client
 
     if (filters.value.provenances?.length) {
       params.provenances = filters.value.provenances.join(',')
@@ -1723,19 +2265,19 @@ async function loadDashboard() {
       params.methodes_paiement = filters.value.methodes_paiement.join(',')
     }
 
-    const res = await apiClient.get('/ventes/dashboard/', { params })
+    const tasks = [apiClient.get('/ventes/dashboard/', { params })]
+    if (SOLO_MODE) {
+      tasks.push(fetchRecentSales())
+    }
+    const [res] = await Promise.all(tasks)
     data.value = res.data
   } catch (err) {
     console.error('Erreur chargement dashboard:', err)
+    toast.error('Impossible de charger les données du tableau de bord.')
   } finally {
     loading.value = false
+    hasLoadedOnce.value = true
   }
-}
-
-function formatCurrency(val) {
-  const num = Number(val)
-  if (isNaN(num)) return '0 Ar'
-  return new Intl.NumberFormat('fr-MG').format(Math.round(num)) + ' Ar'
 }
 
 function formatDate(dateStr) {
@@ -1745,6 +2287,17 @@ function formatDate(dateStr) {
     return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
   } catch {
     return dateStr
+  }
+}
+
+function formatShortDate(dateStr) {
+  if (!dateStr) return '—'
+  try {
+    const d = new Date(dateStr)
+    if (isNaN(d.getTime())) return String(dateStr).slice(0, 10)
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`
+  } catch {
+    return String(dateStr).slice(0, 10)
   }
 }
 
@@ -1777,7 +2330,7 @@ function formatCmPeriod(dateDebut, dateFin) {
 
 function getCmRuleStatus(rule) {
   if (!rule.is_active) {
-    return { label: 'Désactivée', badgeClass: 'badge-muted' }
+    return { label: 'Désactivée', badgeClass: 'badge-neutral' }
   }
   const today = new Date().toISOString().split('T')[0]
   if (rule.date_fin && rule.date_fin < today) {
@@ -1821,7 +2374,6 @@ function editCmRule(rule) {
 
 function startNewCmRule() {
   editingCmRuleId.value = null
-  // Proposer intelligemment le lendemain de la dernière date_fin si disponible
   let suggestedStart = new Date().toISOString().split('T')[0]
   const latestWithEnd = cmRulesList.value.find(r => r.is_active && r.date_fin)
   if (latestWithEnd?.date_fin) {
@@ -1910,11 +2462,13 @@ async function saveCmConfig() {
       const res = await apiClient.put(`/ventes/commission-cm/rules/${editingCmRuleId.value}/`, payload)
       savedRule = res.data
       cmConfigSuccess.value = 'Règle CM mise à jour avec succès.'
+      toast.success('Règle CM mise à jour avec succès.')
     } else {
       const res = await apiClient.post('/ventes/commission-cm/rules/', payload)
       savedRule = res.data
       editingCmRuleId.value = savedRule.id
-      cmConfigSuccess.value = 'Nouvelle règle CM ajoutée et conservée dans l\'historique.'
+      cmConfigSuccess.value = "Nouvelle règle CM ajoutée et conservée dans l'historique."
+      toast.success('Nouvelle règle CM ajoutée.')
     }
 
     await fetchCmRules()
@@ -1928,6 +2482,7 @@ async function saveCmConfig() {
   } catch (err) {
     console.error('Erreur sauvegarde config commission CM:', err)
     cmConfigError.value = formatApiError(err)
+    toast.error(cmConfigError.value)
   } finally {
     savingCmConfig.value = false
   }
@@ -1948,10 +2503,12 @@ async function deleteCmRule(rule) {
       else startNewCmRule()
     }
     cmConfigSuccess.value = `Règle « ${label} » supprimée.`
+    toast.success(`Règle « ${label} » supprimée.`)
     await loadDashboard()
   } catch (err) {
     console.error('Erreur suppression règle CM:', err)
     cmConfigError.value = formatApiError(err)
+    toast.error(cmConfigError.value)
   } finally {
     deletingCmRuleId.value = null
   }
@@ -2005,10 +2562,12 @@ async function saveCommissionConfig() {
   try {
     await apiClient.put('/ventes/commission-media-buyer/', configForm.value)
     showConfigModal.value = false
+    toast.success('Paramètres Media Buyer enregistrés.')
     await loadDashboard()
   } catch (err) {
     console.error('Erreur sauvegarde config commission:', err)
     configError.value = err.response?.data?.error || err.message || 'Erreur lors de la sauvegarde.'
+    toast.error(configError.value)
   } finally {
     savingConfig.value = false
   }
@@ -2024,27 +2583,26 @@ async function syncGoogleSheet() {
     if (res.data?.status === 'success') {
       if (Array.isArray(res.data?.financials)) {
         const lastMonth = res.data.financials[res.data.financials.length - 1]
-        const net = Number(lastMonth?.revenu_net || 0).toLocaleString('fr-FR')
+        const net = formatAriary(lastMonth?.revenu_net || 0)
         const count = res.data.synced_count || res.data.financials.length
-        alert(`✓ Synchronisé avec Google Sheet avec succès !\n${count} mois synchronisés.\nMois courant (${lastMonth?.month}/${lastMonth?.year}) : ${net} Ar.`)
+        toast.success(`Google Sheet synchronisé : ${formatNumber(count)} mois (mois courant : ${net}).`)
       } else {
-        const net = Number(res.data?.financials?.revenu_net || 0).toLocaleString('fr-FR')
+        const net = formatAriary(res.data?.financials?.revenu_net || 0)
         const month = res.data?.sheet_response?.sheet || `${res.data?.financials?.month}/${res.data?.financials?.year}` || 'le mois'
-        alert(`✓ Synchronisé avec Google Sheet avec succès !\nMontant : ${net} Ar envoyé pour ${month}.`)
+        toast.success(`Google Sheet synchronisé : ${net} envoyé pour ${month}.`)
       }
     } else if (res.data?.status === 'skipped') {
-      alert(`⚠️ ${res.data?.message}\n\nVeuillez renseigner votre URL de webhook Google Sheet dans le fichier backend/.env (GOOGLE_SHEET_WEBHOOK_URL).`)
+      toast.warning(`${res.data?.message || 'Synchronisation ignorée.'} Configurez GOOGLE_SHEET_WEBHOOK_URL dans backend/.env.`)
     } else {
-      alert(`Erreur : ${res.data?.message || 'Échec de synchronisation Google Sheet'}`)
+      toast.error(res.data?.message || 'Échec de la synchronisation Google Sheet.')
     }
   } catch (err) {
     const msg = err.response?.data?.message || err.message || 'Erreur lors de la synchronisation Google Sheet.'
-    alert(`Erreur : ${msg}`)
+    toast.error(msg)
   } finally {
     isSyncingSheet.value = false
   }
 }
-
 
 function onSyncEvent() {
   loadDashboard()
@@ -2065,7 +2623,7 @@ onUnmounted(() => {
 .dashboard-view {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1rem;
 }
 
 .dashboard-header {
@@ -2074,20 +2632,151 @@ onUnmounted(() => {
   justify-content: space-between;
 }
 
-/* DASHBOARD FILTERS TOOLBAR */
-.dashboard-filter-bar {
-  padding: 1.15rem 1.35rem;
-  background: var(--gradient-card);
-  border: 1px solid var(--border-card);
+/* ================================================================
+   ROW 1 — SOLO COMPACT TOOLBAR (~44px)
+   ================================================================ */
+.solo-toolbar {
+  padding: 0.45rem 0.65rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.5rem;
+}
+
+.solo-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 34px;
+  flex-wrap: wrap;
+}
+
+.solo-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.solo-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.solo-toolbar :deep(.multi-select-dropdown) {
+  min-width: 158px;
+}
+
+.solo-toolbar :deep(.ms-trigger-btn) {
+  height: 32px;
+  padding: 0 0.65rem;
+  font-size: 0.78rem;
+  border-radius: var(--radius-sm);
+}
+
+.solo-inline-dates {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0 0.5rem;
+  height: 32px;
+}
+
+.solo-date-lbl {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.solo-date-input {
+  min-height: 24px;
+  height: 24px;
+  padding: 0 0.35rem;
+  font-size: 0.75rem;
+  border: none;
+  background: transparent;
+  width: 118px;
+}
+
+.solo-date-input:focus {
+  box-shadow: none;
+}
+
+.solo-reset-btn {
+  height: 32px;
+  padding: 0 0.6rem;
+  font-size: 0.76rem;
+}
+
+.solo-refresh-btn {
+  width: 32px;
+  height: 32px;
+}
+
+.dash-period-presets {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+  height: 32px;
+}
+
+.dash-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  padding: 0 0.6rem;
+  height: 26px;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.dash-preset-btn:hover:not(.active) {
+  color: var(--text-main);
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.dash-preset-btn.active {
+  background: var(--primary);
+  color: var(--text-inverse);
+  font-weight: 700;
+}
+
+.dash-preset-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* TEAM MODE FILTER BAR */
+.dashboard-filter-bar {
+  padding: 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
 }
 
 .dash-filters-row {
   display: flex;
   align-items: flex-end;
-  gap: 1.25rem;
+  gap: 1rem;
   flex-wrap: wrap;
 }
 
@@ -2099,808 +2788,13 @@ onUnmounted(() => {
 
 .filter-vendor-dash {
   flex: 1;
-  min-width: 280px;
+  min-width: 260px;
 }
 
 .vendor-input-group {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-}
-
-.select-dash-vendor {
-  flex: 1;
-  font-weight: 600;
-  border-color: rgba(0, 210, 255, 0.4);
-  background: rgba(6, 13, 25, 0.85);
-}
-
-.filter-label-dash {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  letter-spacing: 0.04em;
-}
-
-.dash-period-presets {
-  display: flex;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 0.2rem;
-  gap: 0.2rem;
-}
-
-.dash-preset-btn {
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  padding: 0.4rem 0.65rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.dash-preset-btn.active {
-  background: var(--primary);
-  color: #060d19;
-  font-weight: 700;
-}
-
-.dash-date-inputs {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.date-input-dash {
-  width: 130px;
-  font-size: 0.78rem;
-  padding: 0.4rem 0.5rem;
-}
-
-.sep {
-  color: var(--text-muted);
-}
-
-.select-dash {
-  width: 175px;
-}
-
-.reset-group {
-  margin-left: auto;
-}
-
-/* Quick Provenance Chips Bar on Dashboard */
-.dash-provenance-chips-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.55rem 0.85rem;
-  background: rgba(0, 0, 0, 0.25);
-  border-radius: var(--radius-md);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  overflow-x: auto;
-}
-
-.quick-bar-label {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-.quick-chips-scroll {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
-
-.prov-chip-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.3rem 0.65rem;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.prov-chip-btn:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.2);
-}
-
-.prov-chip-btn.active-all {
-  background: var(--primary-light, rgba(0, 210, 255, 0.15));
-  border-color: var(--primary, #00d2ff);
-  color: var(--primary, #00d2ff);
-}
-
-.prov-chip-btn.active {
-  font-weight: 700;
-}
-
-.chip-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.chip-check {
-  margin-left: -0.1rem;
-}
-
-.dash-active-filters-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border-subtle);
-  font-size: 0.8rem;
-  flex-wrap: wrap;
-}
-
-.filter-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  background: rgba(0, 210, 255, 0.08);
-  border: 1px solid rgba(0, 210, 255, 0.25);
-  color: var(--text-secondary);
-  padding: 0.2rem 0.6rem;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-}
-
-.filter-pill strong {
-  color: var(--primary);
-}
-
-.pill-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
-.pill-remove-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1px;
-  border-radius: 50%;
-  transition: all 0.15s;
-}
-
-.pill-remove-btn:hover {
-  color: #f43f5e;
-  background: rgba(244, 63, 94, 0.2);
-}
-
-/* KPI GRID */
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1.25rem;
-}
-
-.kpi-card {
-  display: flex;
-  flex-direction: column;
-}
-
-.kpi-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.75rem;
-}
-
-.kpi-title {
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.kpi-icon-box {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.icon-primary {
-  background: var(--primary-light);
-  color: var(--primary);
-}
-
-.icon-emerald {
-  background: var(--emerald-bg);
-  color: #34d399;
-}
-
-.icon-amber {
-  background: var(--amber-bg);
-  color: #fbbf24;
-}
-
-.kpi-value {
-  font-size: 2rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  margin-bottom: 0.5rem;
-}
-
-.kpi-subtext {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.8rem;
-}
-
-.charts-grid {
-  display: grid;
-  grid-template-columns: 2fr 1.2fr;
-  gap: 1.5rem;
-}
-
-@media (max-width: 1024px) {
-  .charts-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.chart-card {
-  display: flex;
-  flex-direction: column;
-}
-
-.chart-header {
-  margin-bottom: 1.25rem;
-}
-
-.chart-header h3 {
-  font-size: 1.1rem;
-}
-
-.chart-container {
-  height: 280px;
-  position: relative;
-}
-
-.doughnut-container {
-  height: 240px;
-}
-
-.chart-empty {
-  height: 240px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}
-
-.bottom-grid {
-  display: grid;
-  grid-template-columns: 1fr 1.5fr;
-  gap: 1.5rem;
-}
-
-@media (max-width: 1024px) {
-  .bottom-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.section-title-box {
-  padding-bottom: 1.25rem;
-  margin-bottom: 1.25rem;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.title-with-icon {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-}
-
-.title-with-icon h3 {
-  font-size: 1.05rem;
-}
-
-.top-products-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-}
-
-.product-item {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  background: rgba(255, 255, 255, 0.02);
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-}
-
-.prod-rank {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--bg-surface);
-  font-size: 0.75rem;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--primary);
-}
-
-.prod-info {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.prod-name {
-  font-weight: 700;
-  font-size: 0.875rem;
-}
-
-.prod-ca {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.prod-sales-badge {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #34d399;
-}
-
-.rank-pill {
-  display: inline-flex;
-  padding: 0.15rem 0.5rem;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  font-weight: 800;
-}
-
-.rank-1 { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
-.rank-2 { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.4); }
-.rank-3 { background: rgba(217, 119, 6, 0.2); color: #f59e0b; border: 1px solid rgba(217, 119, 6, 0.4); }
-
-.points-val {
-  font-weight: 800;
-  color: var(--amber);
-}
-
-.spin-icon {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* MEDIA BUYER KPI & SECTION STYLING */
-.icon-purple {
-  background: rgba(168, 85, 247, 0.16);
-  color: #c084fc;
-}
-
-.text-purple {
-  color: #c084fc;
-}
-
-.text-cyan {
-  color: #38bdf8;
-}
-
-.media-buyer-section {
-  padding: 1.5rem;
-  background: linear-gradient(145deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 27, 75, 0.35) 100%);
-  border: 1px solid rgba(168, 85, 247, 0.25);
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 0 20px -5px rgba(168, 85, 247, 0.15);
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.mb-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.mb-header-title-wrap {
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-}
-
-.mb-icon-badge {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.3), rgba(99, 102, 241, 0.3));
-  border: 1px solid rgba(168, 85, 247, 0.4);
-  color: #e879f9;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.mb-title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.mb-title {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: #f8fafc;
-}
-
-.provenance-tags {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  flex-wrap: wrap;
-}
-
-.prov-tag-label {
-  font-size: 0.72rem;
-  color: var(--text-secondary);
-  font-weight: 600;
-}
-
-.badge-prov {
-  background: rgba(56, 189, 248, 0.12);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  font-size: 0.72rem;
-  padding: 0.15rem 0.5rem;
-  border-radius: 9999px;
-  font-weight: 600;
-}
-
-.btn-config-mb {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: rgba(168, 85, 247, 0.15);
-  border-color: rgba(168, 85, 247, 0.35);
-  color: #e9d5ff;
-  font-weight: 600;
-  transition: all 0.2s ease;
-}
-
-.btn-config-mb:hover {
-  background: rgba(168, 85, 247, 0.3);
-  border-color: rgba(168, 85, 247, 0.6);
-  color: #fff;
-}
-
-.mb-content-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-  gap: 1.25rem;
-}
-
-.mb-box {
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: var(--radius-md);
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.mb-box-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.mb-box-title {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #cbd5e1;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.mb-progress-block {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.mb-progress-info {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.85rem;
-}
-
-.progress-bar-track {
-  width: 100%;
-  height: 10px;
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 9999px;
-  overflow: hidden;
-  position: relative;
-}
-
-.progress-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #f59e0b 0%, #3b82f6 50%, #10b981 100%);
-  border-radius: 9999px;
-  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.progress-bar-fill.fill-complete {
-  background: linear-gradient(90deg, #10b981, #059669);
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
-}
-
-.mb-progress-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-}
-
-.mb-notice {
-  font-size: 0.82rem;
-  line-height: 1.45;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-sm);
-}
-
-.notice-success {
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  color: #6ee7b7;
-}
-
-.notice-warning {
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  color: #fcd34d;
-}
-
-.rules-cards-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.rule-detail-card {
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-sm);
-  background: rgba(30, 41, 59, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.rule-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.rule-tag {
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 0.15rem 0.5rem;
-  border-radius: 4px;
-}
-
-.tag-cyan {
-  background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.3);
-}
-
-.tag-emerald {
-  background: rgba(52, 211, 153, 0.15);
-  color: #34d399;
-  border: 1px solid rgba(52, 211, 153, 0.3);
-}
-
-.rule-pct {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--text-secondary);
-}
-
-.rule-card-body {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.85rem;
-}
-
-.rule-stat {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.rule-stat .lbl {
-  color: var(--text-muted);
-  font-size: 0.78rem;
-}
-
-.rule-total-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-sm);
-  background: rgba(168, 85, 247, 0.12);
-  border: 1px solid rgba(168, 85, 247, 0.3);
-}
-
-.total-lbl {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #e9d5ff;
-}
-
-.total-val {
-  font-size: 1.15rem;
-  font-weight: 800;
-}
-
-.text-muted-strikethrough {
-  color: var(--text-muted);
-  text-decoration: line-through;
-}
-
-/* MODAL STYLES */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.75);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 1rem;
-}
-
-.modal-card {
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: var(--radius-lg);
-  width: 100%;
-  max-width: 540px;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-  overflow: hidden;
-  animation: modalIn 0.2s ease-out;
-}
-
-@keyframes modalIn {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-.modal-header {
-  padding: 1.25rem 1.5rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.btn-close {
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-  padding: 0.25rem;
-  border-radius: 4px;
-}
-
-.btn-close:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.modal-body {
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.form-row-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-.provenances-checkbox-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  background: rgba(0, 0, 0, 0.25);
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.prov-checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.85rem;
-  color: #e2e8f0;
-  cursor: pointer;
-  padding: 0.25rem 0.5rem;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  padding-top: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-/* Dashboard Filter & Leaderboard Search/Sort Styles */
-.filter-vendor-dash .vendor-input-group {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
 }
 
 .filter-vendor-dash :deep(.searchable-select) {
@@ -2915,26 +2809,496 @@ onUnmounted(() => {
 .btn-my-shortcut {
   white-space: nowrap;
   flex-shrink: 0;
-  height: 38px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 10px;
+  height: 32px;
 }
 
-.dash-section-header {
+.filter-label-dash {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  letter-spacing: 0.04em;
+}
+
+.dash-date-inputs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.date-input-dash {
+  width: 130px;
+  font-size: 0.78rem;
+  min-height: 32px;
+  padding: 0.3rem 0.5rem;
+}
+
+.sep {
+  color: var(--text-muted);
+}
+
+.reset-group {
+  margin-left: auto;
+}
+
+.dash-provenance-chips-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg-inset);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  overflow-x: auto;
+}
+
+.quick-bar-label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.quick-chips-scroll {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  overflow-x: auto;
+}
+
+.prov-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.prov-chip-btn:hover {
+  background: var(--bg-surface-3);
+  color: var(--text-main);
+  border-color: var(--border-default);
+}
+
+.prov-chip-btn.active-all {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary-hover);
+}
+
+.prov-chip-btn.active {
+  font-weight: 700;
+}
+
+.chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.chip-check {
+  margin-left: -0.1rem;
+}
+
+.dash-active-filters-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-hover);
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--radius-full);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+}
+
+.pill-remove-btn {
+  background: none;
+  border: none;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px;
+  border-radius: var(--radius-full);
+  transition: opacity var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.pill-remove-btn:hover {
+  opacity: 1;
+  color: var(--rose-text);
+  background: var(--rose-soft);
+}
+
+/* ================================================================
+   ROW 2 — 4-COLUMN SOLO KPI STRIP
+   ================================================================ */
+.solo-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+@media (max-width: 1120px) {
+  .solo-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .solo-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.solo-kpi-card {
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.solo-kpi-margin {
+  border-top: 2px solid var(--emerald);
+}
+
+.solo-kpi-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.solo-kpi-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.solo-kpi-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.solo-kpi-value {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--text-main);
+}
+
+.solo-kpi-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.text-main {
+  color: var(--text-main);
+}
+
+.kpi-skel-val {
+  height: 28px;
+  width: 72%;
+  margin: 2px 0;
+}
+
+.kpi-skel-short {
+  width: 38%;
+}
+
+.kpi-skel-sub {
+  height: 13px;
+  width: 55%;
+}
+
+.icon-primary {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.icon-emerald {
+  background: var(--emerald-soft);
+  color: var(--emerald-text);
+}
+
+.icon-amber {
+  background: var(--amber-soft);
+  color: var(--amber-text);
+}
+
+.icon-slate {
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+/* ================================================================
+   ROW 3 — CHARTS (1.75fr 1fr, 290px height, stack < 1024px)
+   ================================================================ */
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1.75fr 1fr;
+  gap: 0.9rem;
+}
+
+@media (max-width: 1024px) {
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.chart-card {
+  height: 290px;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chart-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  flex-shrink: 0;
+}
+
+.chart-header h3 {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+
+.chart-container {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.chart-skeleton {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.chart-skel-area {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-sm);
+}
+
+.chart-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+/* Doughnut + Custom HTML Side Legend */
+.doughnut-layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+
+.doughnut-canvas-wrap {
+  position: relative;
+  flex: 0 0 156px;
+  width: 156px;
+  height: 156px;
+}
+
+.doughnut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.doughnut-center-val {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.1;
+}
+
+.doughnut-center-lbl {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+}
+
+.payment-legend-list {
+  list-style: none;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  max-height: 196px;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.payment-legend-item {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto 38px;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.legend-name {
+  color: var(--text-main);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legend-count {
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-family: var(--font-mono);
+}
+
+.legend-pct {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  text-align: right;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .chart-card {
+    height: auto;
+    min-height: 280px;
+  }
+  .doughnut-layout {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .payment-legend-list {
+    width: 100%;
+  }
+}
+
+/* ================================================================
+   ROW 4 — BOTTOM 2-COLUMN OPERATIONAL GRID (1fr 1fr)
+   ================================================================ */
+.bottom-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem;
+}
+
+@media (max-width: 1024px) {
+  .bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.op-card {
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.op-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
   flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-bottom: 0.85rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.title-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.title-with-icon h3 {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-main);
 }
 
 .table-tools-row {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
+  flex-wrap: nowrap;
 }
 
 .table-search-box {
@@ -2945,431 +3309,334 @@ onUnmounted(() => {
 
 .table-search-box .search-ic {
   position: absolute;
-  left: 0.6rem;
+  left: 0.55rem;
   pointer-events: none;
 }
 
 .table-search-input {
-  background: var(--bg-input, rgba(10, 20, 36, 0.8));
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
-  border-radius: var(--radius-sm, 8px);
-  padding: 0.35rem 1.6rem 0.35rem 1.7rem;
-  font-size: 0.78rem;
-  color: #fff;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  height: 28px;
+  padding: 0 1.45rem 0 1.65rem;
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  color: var(--text-main);
   outline: none;
-  min-width: 140px;
-  max-width: 180px;
-  transition: all 0.2s ease;
+  width: 132px;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.table-search-input::placeholder {
+  color: var(--text-muted);
 }
 
 .table-search-input:focus {
-  border-color: var(--primary, #00d2ff);
-  box-shadow: 0 0 8px rgba(0, 210, 255, 0.2);
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
 }
 
 .btn-clear-search-sm {
   position: absolute;
-  right: 0.4rem;
+  right: 0.35rem;
   background: none;
   border: none;
   color: var(--text-muted);
-  font-size: 0.72rem;
   cursor: pointer;
-}
-
-.th-sort-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-}
-
-.th-sort-wrap .sort-icon {
-  color: var(--text-muted);
-  opacity: 0.6;
-  transition: all 0.15s ease;
-}
-
-th:hover .th-sort-wrap .sort-icon {
-  opacity: 1;
-  color: var(--primary, #00d2ff);
-}
-
-.top-prod-sort-btns {
-  display: flex;
-  gap: 3px;
-  background: rgba(0, 0, 0, 0.25);
+  justify-content: center;
   padding: 2px;
-  border-radius: var(--radius-sm, 8px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
-.btn-sort-pill {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: 0.7rem;
-  font-weight: 600;
-  padding: 0.25rem 0.55rem;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.btn-sort-pill.active {
-  background: rgba(0, 210, 255, 0.15);
-  color: var(--primary, #00d2ff);
-}
-
-/* ========================================================
-   ADMIN FINANCE & EXPENSES DASHBOARD STYLES
-   ======================================================== */
-.kpi-card-expense {
-  border-color: rgba(244, 63, 94, 0.35);
-  box-shadow: 0 8px 24px rgba(244, 63, 94, 0.08);
-}
-
-.kpi-card-net-admin {
-  background: linear-gradient(145deg, rgba(16, 185, 129, 0.08) 0%, rgba(6, 13, 25, 0.9) 100%);
-  border: 1.5px solid rgba(16, 185, 129, 0.4);
-  box-shadow: 0 10px 30px rgba(16, 185, 129, 0.15);
-  position: relative;
-  overflow: hidden;
-}
-
-.kpi-card-net-admin::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, #10b981, #00d2ff, #8b5cf6);
-}
-
-.icon-rose {
-  background: rgba(244, 63, 94, 0.14);
-  color: #f43f5e;
-}
-
-.icon-luxury {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(0, 210, 255, 0.2) 100%);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.4);
-}
-
-.text-luxury {
-  background: linear-gradient(135deg, #34d399 0%, #00d2ff 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  font-weight: 800;
-}
-
-.badge-luxury {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(0, 210, 255, 0.18) 100%);
-  color: #38bdf8;
-  border: 1px solid rgba(0, 210, 255, 0.35);
-  font-weight: 700;
-}
-
-.hover-badge {
-  text-decoration: none;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.hover-badge:hover {
-  background: rgba(244, 63, 94, 0.28);
-  transform: translateY(-1px);
-}
-
-/* Admin Finance Section */
-.admin-finance-section {
-  border: 1.5px solid rgba(0, 210, 255, 0.25);
-  background: linear-gradient(145deg, rgba(14, 27, 48, 0.85) 0%, rgba(8, 17, 31, 0.95) 100%);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
-  margin-top: 1.5rem;
-  padding: 1.5rem 1.75rem;
-}
-
-.af-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.af-header-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-}
-
-.af-icon-badge {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(0, 210, 255, 0.2) 100%);
-  border: 1.5px solid rgba(0, 210, 255, 0.4);
-  color: #00d2ff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.af-title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.af-title {
-  font-size: 1.15rem;
-  font-weight: 800;
-  margin: 0;
-}
-
-/* Waterfall Formula Grid */
-.af-waterfall-grid {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.af-card {
-  flex: 1;
-  min-width: 190px;
-  background: rgba(10, 20, 36, 0.65);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 1.1rem 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  transition: transform var(--transition-fast), border-color var(--transition-fast);
-}
-
-.af-card:hover {
-  transform: translateY(-2px);
-}
-
-.af-card.step-marge {
-  border-color: rgba(16, 185, 129, 0.3);
-}
-
-.af-card.step-expense {
-  border-color: rgba(244, 63, 94, 0.3);
-}
-
-.af-card.step-mb {
-  border-color: rgba(168, 85, 247, 0.3);
-}
-
-.af-card.step-net {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(0, 210, 255, 0.08) 100%);
-  border: 1.5px solid rgba(16, 185, 129, 0.45);
-  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.15);
-}
-
-.af-step-label {
-  font-size: 0.65rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-}
-
-.af-step-val {
-  font-size: 1.35rem;
-  font-weight: 800;
-  font-family: var(--font-mono);
-  line-height: 1.2;
-}
-
-.af-step-sub {
-  font-size: 0.725rem;
-  line-height: 1.3;
-}
-
-.af-operator {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid var(--border-subtle);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-/* Category Breakdown in Admin Finance */
-.af-cat-breakdown {
-  margin-top: 1.25rem;
-  padding-top: 1rem;
-  border-top: 1px dashed var(--border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.af-cat-header {
-  font-size: 0.725rem;
-}
-
-.af-cat-list {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
-.af-cat-item {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: rgba(0, 0, 0, 0.3);
-  padding: 0.35rem 0.75rem;
-  border-radius: 9999px;
-  border: 1px solid rgba(244, 63, 94, 0.2);
-  font-size: 0.775rem;
-}
-
-.af-cat-name {
-  font-weight: 600;
+.btn-clear-search-sm:hover {
   color: var(--text-main);
 }
 
-.af-cat-amount {
-  font-weight: 700;
-}
-
-@media (max-width: 900px) {
-  .af-waterfall-grid {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .af-operator {
-    align-self: center;
-    margin: -0.25rem 0;
-  }
-}
-
-/* COMMUNITY MANAGER DASHBOARD & SALES SECTION STYLES */
-.cm-banner-card {
-  display: flex;
+.top-prod-sort-btns {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 1.5rem 1.75rem;
-  background: linear-gradient(135deg, rgba(79, 70, 229, 0.25) 0%, rgba(129, 140, 248, 0.1) 100%);
-  border: 1.5px solid rgba(129, 140, 248, 0.35);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 10px 30px rgba(79, 70, 229, 0.15);
-  margin-bottom: 1.5rem;
-  gap: 1.5rem;
-  flex-wrap: wrap;
-}
-
-.cm-banner-left {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-}
-
-.cm-badge-icon {
-  width: 54px;
-  height: 54px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, #6366f1, #818cf8);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 8px 20px rgba(99, 102, 241, 0.35);
+  gap: 2px;
+  background: var(--bg-inset);
+  padding: 2px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 
-.cm-role-pill {
-  display: inline-block;
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #c7d2fe;
-  background: rgba(99, 102, 241, 0.25);
-  border: 1px solid rgba(129, 140, 248, 0.35);
-  padding: 0.2rem 0.65rem;
-  border-radius: 9999px;
-  margin-bottom: 0.35rem;
-}
-
-.cm-banner-title {
-  font-size: 1.35rem;
-  font-weight: 800;
-  color: #fff;
-  margin: 0 0 0.25rem 0;
-}
-
-.cm-banner-desc {
-  font-size: 0.85rem;
+.btn-sort-pill {
+  background: transparent;
+  border: none;
   color: var(--text-secondary);
-  margin: 0;
-  max-width: 600px;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0 0.55rem;
+  height: 22px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
-.cm-hero-stat {
+.btn-sort-pill:hover:not(.active) {
+  color: var(--text-main);
+}
+
+.btn-sort-pill.active {
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+}
+
+/* Top Products with 4px progress bars */
+.top-products-list {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  background: rgba(15, 23, 42, 0.6);
-  padding: 1rem 1.5rem;
-  border-radius: var(--radius-md);
-  border: 1px solid rgba(129, 140, 248, 0.25);
+  gap: 0.65rem;
 }
 
-.cm-hero-label {
-  font-size: 0.75rem;
+.product-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+}
+
+.prod-rank {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
   font-weight: 700;
-  text-transform: uppercase;
-  color: #a5b4fc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
-.cm-hero-val {
-  font-size: 1.75rem;
-  font-weight: 800;
-  font-family: var(--font-mono);
+.prod-rank-top {
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  border: 1px solid var(--primary-border);
 }
 
-.cm-hero-sub {
-  font-size: 0.75rem;
+.prod-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.prod-line-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.prod-name {
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prod-metric {
+  font-size: 0.8rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.prod-progress-track {
+  width: 100%;
+  height: 4px;
+  background: var(--bg-surface-3);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.prod-progress-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: var(--radius-full);
+  transition: width 0.35s ease;
+}
+
+.prod-line-meta {
+  font-size: 0.72rem;
   color: var(--text-muted);
 }
 
-.icon-cm {
-  background: rgba(99, 102, 241, 0.16);
-  color: #818cf8;
+/* Dernières Ventes (Solo Mode) */
+.see-all-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--primary-hover);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: opacity var(--transition-fast);
 }
 
-.text-indigo {
-  color: #818cf8;
+.see-all-link:hover {
+  opacity: 0.8;
+  text-decoration: underline;
 }
 
-.badge-indigo {
-  background: rgba(99, 102, 241, 0.18);
-  color: #c7d2fe;
-  border: 1px solid rgba(129, 140, 248, 0.35);
+.recent-sales-list {
+  display: flex;
+  flex-direction: column;
 }
 
-.badge-purple {
-  background: rgba(168, 85, 247, 0.18);
-  color: #e9d5ff;
-  border: 1px solid rgba(168, 85, 247, 0.35);
+.recent-sale-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.68rem 0.4rem;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background-color var(--transition-fast);
+}
+
+.recent-sale-row:last-child {
+  border-bottom: none;
+}
+
+.recent-sale-row:hover {
+  background: rgba(148, 163, 184, 0.04);
+}
+
+.rs-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.rs-date {
+  font-size: 0.75rem;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  flex-shrink: 0;
+  width: 44px;
+}
+
+.rs-client {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rs-right {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
+.rs-pay-pill {
+  font-size: 0.68rem;
+  padding: 0.15rem 0.5rem;
+}
+
+.rs-amount {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--emerald-text);
+  min-width: 96px;
+  text-align: right;
+}
+
+.list-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.list-skel-row {
+  height: 36px;
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+.empty-inline {
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+/* ================================================================
+   TEAM / NON-SOLO STYLES (Obsidian Telemetry tokens, zero neon)
+   ================================================================ */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.9rem;
+}
+
+.kpi-card {
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.kpi-card-net-admin {
+  border-top: 2px solid var(--emerald);
+}
+
+.kpi-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+}
+
+.kpi-title {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.kpi-icon-box {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kpi-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.45rem;
+}
+
+.kpi-subtext {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  flex-wrap: wrap;
 }
 
 .btn-config-shortcut {
@@ -3377,92 +3644,262 @@ th:hover .th-sort-wrap .sort-icon {
   align-items: center;
   gap: 0.25rem;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   padding: 0.15rem 0.5rem;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #e2e8f0;
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-default);
+  color: var(--text-main);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .btn-config-shortcut:hover {
-  background: rgba(99, 102, 241, 0.25);
-  border-color: rgba(129, 140, 248, 0.4);
-  color: #fff;
+  background: var(--bg-surface-3);
+  border-color: var(--border-strong);
 }
 
-.af-card.step-cm {
-  border-color: rgba(99, 102, 241, 0.35);
-}
-
-.cm-sales-section {
-  margin-top: 1.5rem;
-  padding: 1.5rem 1.75rem;
-  border: 1px solid rgba(129, 140, 248, 0.25);
-  background: linear-gradient(145deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 27, 75, 0.35) 100%);
-  border-radius: var(--radius-lg);
+/* Admin Finance Section */
+.admin-finance-section,
+.cm-sales-section,
+.media-buyer-section {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1rem;
+  padding: 1.25rem;
 }
 
-.cm-section-header {
+.af-header,
+.cm-section-header,
+.mb-section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 1rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 0.85rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-.cm-header-title-wrap {
+.af-header-title-wrap,
+.cm-header-title-wrap,
+.mb-header-title-wrap {
   display: flex;
   align-items: flex-start;
-  gap: 1rem;
+  gap: 0.75rem;
 }
 
-.cm-title-row {
+.af-header-actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
   flex-wrap: wrap;
 }
 
-.cm-title {
-  font-size: 1.15rem;
+.af-icon-badge,
+.cm-icon-badge,
+.mb-icon-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.af-title-row,
+.cm-title-row,
+.mb-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.af-title,
+.cm-title,
+.mb-title {
+  font-size: 1rem;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-main);
   margin: 0;
 }
 
-.cm-table th {
-  font-size: 0.75rem;
+.af-waterfall-grid {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.af-card {
+  flex: 1;
+  min-width: 180px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.af-card.step-marge {
+  border-color: var(--emerald-border);
+}
+
+.af-card.step-mb {
+  border-color: var(--amber-border);
+}
+
+.af-card.step-net {
+  border: 1px solid var(--emerald-border);
+  border-top: 2px solid var(--emerald);
+  background: var(--emerald-soft);
+}
+
+.af-step-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.af-step-val {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.af-step-sub {
+  font-size: 0.72rem;
+}
+
+.af-operator {
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+  .af-waterfall-grid {
+    flex-direction: column;
+  }
+  .af-operator {
+    margin: -0.15rem 0;
+  }
+}
+
+/* CM Banner & Applied Rules */
+.cm-banner-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  border-top: 2px solid var(--primary);
+}
+
+.cm-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.cm-badge-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cm-role-pill {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--primary-hover);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--radius-full);
+  margin-bottom: 0.25rem;
+}
+
+.cm-banner-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 0 0 0.2rem 0;
+}
+
+.cm-banner-desc {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin: 0;
+  max-width: 560px;
+}
+
+.cm-hero-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  background: var(--bg-inset);
+  padding: 0.75rem 1.1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+}
+
+.cm-hero-label {
+  font-size: 0.7rem;
+  font-weight: 700;
   text-transform: uppercase;
   color: var(--text-secondary);
 }
 
-.cm-table td {
-  padding: 0.75rem 1rem;
-  vertical-align: middle;
+.cm-hero-val {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.cm-hero-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
 }
 
 .cm-applied-rules-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.65rem;
 }
 
 .cm-applied-rule-chip {
-  background: rgba(15, 23, 42, 0.55);
-  border: 1px solid rgba(129, 140, 248, 0.25);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 0.75rem 1rem;
+  padding: 0.7rem 0.9rem;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.3rem;
 }
 
 .cm-ar-top,
@@ -3475,29 +3912,268 @@ th:hover .th-sort-wrap .sort-icon {
 
 .cm-ar-name {
   font-weight: 700;
-  font-size: 0.85rem;
-  color: #f8fafc;
+  font-size: 0.82rem;
+  color: var(--text-main);
 }
 
-.modal-card-cm {
-  max-width: 740px;
-  width: 95%;
-  max-height: 90vh;
+/* Media Buyer Details */
+.provenance-tags {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.prov-tag-label {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.mb-content-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1rem;
+}
+
+.mb-box {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 1rem;
   display: flex;
   flex-direction: column;
+  gap: 0.85rem;
 }
 
-.cm-modal-body {
-  overflow-y: auto;
+.mb-box-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.mb-box-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mb-progress-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.mb-progress-info,
+.mb-progress-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.progress-bar-track {
+  width: 100%;
+  height: 8px;
+  background: var(--bg-surface-3);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: var(--radius-full);
+  transition: width 0.5s ease;
+}
+
+.progress-bar-fill.fill-complete {
+  background: var(--emerald);
+}
+
+.mb-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-size: 0.79rem;
+  line-height: 1.45;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-sm);
+}
+
+.notice-success {
+  background: var(--emerald-soft);
+  border: 1px solid var(--emerald-border);
+  color: var(--emerald-text);
+}
+
+.notice-warning {
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  color: var(--amber-text);
+}
+
+.rules-cards-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.rule-detail-card {
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-1);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.rule-card-top,
+.rule-card-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.rule-pct {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.rule-stat {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+}
+
+.rule-stat .lbl {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.rule-total-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+}
+
+.total-lbl {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.total-val {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.text-muted-strikethrough {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+/* Seller Leaderboard */
+.cursor-pointer {
+  cursor: pointer;
+  user-select: none;
+}
+
+.th-sort-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.sort-icon {
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+th:hover .sort-icon {
+  opacity: 1;
+  color: var(--primary);
+}
+
+.rank-pill {
+  display: inline-flex;
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius-xs);
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+}
+
+.rank-1 { background: var(--amber-soft); color: var(--amber-text); border: 1px solid var(--amber-border); }
+.rank-2 { background: var(--bg-surface-3); color: var(--text-main); border: 1px solid var(--border-default); }
+.rank-3 { background: var(--primary-soft); color: var(--primary-hover); border: 1px solid var(--primary-border); }
+
+/* Modals (inside BaseModal) */
+.modal-form-stack,
+.cm-modal-stack {
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
 
+.mb-0 {
+  margin-bottom: 0;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+}
+
+@media (max-width: 600px) {
+  .form-row-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.provenances-checkbox-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.65rem;
+  background: var(--bg-inset);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+}
+
+.prov-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: var(--text-main);
+  cursor: pointer;
+  padding: 0.25rem 0.55rem;
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface-1);
+  border: 1px solid var(--border-subtle);
+}
+
 .cm-rules-history-section {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.6rem;
 }
 
 .cm-rules-history-header {
@@ -3507,21 +4183,13 @@ th:hover .th-sort-wrap .sort-icon {
   gap: 0.75rem;
 }
 
-.btn-xs {
-  padding: 0.3rem 0.65rem;
-  font-size: 0.75rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-
 .cm-rules-list {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  max-height: 210px;
+  gap: 0.45rem;
+  max-height: 200px;
   overflow-y: auto;
-  padding-right: 0.25rem;
+  padding-right: 0.2rem;
 }
 
 .cm-rule-item {
@@ -3529,21 +4197,21 @@ th:hover .th-sort-wrap .sort-icon {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.65rem 0.85rem;
-  border-radius: var(--radius-md);
-  background: rgba(15, 23, 42, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: all var(--transition-fast);
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .cm-rule-item:hover {
-  border-color: rgba(129, 140, 248, 0.4);
-  background: rgba(99, 102, 241, 0.08);
+  border-color: var(--border-default);
+  background: var(--bg-surface-1);
 }
 
 .cm-rule-item.is-selected {
-  border-color: #818cf8;
-  background: rgba(99, 102, 241, 0.16);
+  border-color: var(--primary);
+  background: var(--primary-soft);
 }
 
 .cm-rule-item.is-inactive {
@@ -3552,95 +4220,71 @@ th:hover .th-sort-wrap .sort-icon {
 
 .cm-rule-item-main {
   flex: 1;
+  min-width: 0;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
+  gap: 0.2rem;
 }
 
 .cm-rule-item-top {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
 }
 
 .cm-rule-name {
   font-weight: 700;
-  font-size: 0.85rem;
-  color: #f8fafc;
+  font-size: 0.83rem;
+  color: var(--text-main);
 }
 
 .cm-rule-item-meta {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem;
   flex-wrap: wrap;
 }
 
 .cm-rule-item-actions {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
   flex-shrink: 0;
 }
 
-.btn-icon-sm {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #cbd5e1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.btn-icon-sm:hover {
-  background: rgba(99, 102, 241, 0.25);
-  border-color: rgba(129, 140, 248, 0.45);
-  color: #fff;
-}
-
-.btn-icon-sm.btn-icon-danger:hover {
-  background: rgba(239, 68, 68, 0.25);
-  border-color: rgba(239, 68, 68, 0.45);
-  color: #fca5a5;
+.btn-icon-danger:hover:not(:disabled) {
+  background: var(--rose-soft);
+  border-color: var(--rose-border);
+  color: var(--rose-text);
 }
 
 .cm-modal-divider {
   border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  margin: 0.25rem 0;
+  border-top: 1px solid var(--border-subtle);
+  margin: 0;
 }
 
 .cm-form-mode-banner {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  margin-bottom: 0.75rem;
-  padding: 0.6rem 0.85rem;
-  border-radius: var(--radius-md);
-  background: rgba(99, 102, 241, 0.1);
-  border: 1px solid rgba(129, 140, 248, 0.25);
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
 }
 
 .btn-link-xs {
   background: none;
   border: none;
-  color: #818cf8;
+  color: var(--primary-hover);
   font-size: 0.72rem;
+  font-weight: 600;
   cursor: pointer;
   padding: 0;
   text-decoration: underline;
-}
-
-.btn-link-xs:hover {
-  color: #a5b4fc;
 }
 
 .cm-active-toggle-group {
@@ -3650,27 +4294,30 @@ th:hover .th-sort-wrap .sort-icon {
 }
 
 .cm-active-checkbox {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.82rem;
-  color: #e2e8f0;
+  font-size: 0.8rem;
+  color: var(--text-main);
   cursor: pointer;
-  padding-top: 0.35rem;
+  min-height: 36px;
 }
 
-.badge-muted {
-  background: rgba(148, 163, 184, 0.16);
-  color: #cbd5e1;
-  border: 1px solid rgba(148, 163, 184, 0.3);
+.alert-danger-box {
+  background: var(--rose-soft);
+  border: 1px solid var(--rose-border);
+  color: var(--rose-text);
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
 }
 
-.alert-success {
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  color: #6ee7b7;
-  padding: 0.65rem 0.9rem;
-  border-radius: var(--radius-md);
-  font-size: 0.82rem;
+.alert-success-box {
+  background: var(--emerald-soft);
+  border: 1px solid var(--emerald-border);
+  color: var(--emerald-text);
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
 }
 </style>

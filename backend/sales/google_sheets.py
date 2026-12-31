@@ -4,6 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 import requests
 from django.conf import settings
+from django.db import close_old_connections
 from django.utils import timezone
 from django.db.models import Sum
 
@@ -19,7 +20,7 @@ def calculate_month_financials(year=None, month=None):
     - Commission Gestionnaire de Communauté due (20% de la marge sur canaux éligibles à partir de date_debut)
     - Revenu Net éligible = Marge nette - Commission Media Buyer - Commission Gestionnaire de Communauté
     """
-    from sales.models import Commande, MediaBuyerCommission, CommunityManagerCommission
+    from sales.models import Vente, Commande, MediaBuyerCommission, CommunityManagerCommission
 
     now = timezone.now()
     if year is None:
@@ -27,20 +28,27 @@ def calculate_month_financials(year=None, month=None):
     if month is None:
         month = now.month
 
-    # Commandes du mois
+    # Commandes du mois (basé sur la date de la vente pour cohérence avec DashboardView)
     commandes_mois = Commande.objects.filter(
-        date__year=year,
-        date__month=month
+        vente__date__year=year,
+        vente__date__month=month
     ).select_related('produit', 'vente__client')
 
     ca_total = 0.0
     marge_nette = 0.0
 
     for cmd in commandes_mois:
-        ca_l = float(cmd.quantite * cmd.prix_unitaire)
+        ca_l = float(cmd.sous_total)
         cout_l = float(cmd.quantite * cmd.prix_achat)
         ca_total += ca_l
         marge_nette += (ca_l - cout_l)
+
+    order_remises = float(
+        Vente.objects.filter(date__year=year, date__month=month)
+        .aggregate(total=Sum('remise_montant'))['total'] or 0
+    )
+    ca_total = max(0.0, ca_total - order_remises)
+    marge_nette -= order_remises
 
     # 1. Configuration Media Buyer (applicable uniquement avant octobre 2026)
     is_mb_applicable = (year < 2026) or (year == 2026 and month < 10)
@@ -53,9 +61,12 @@ def calculate_month_financials(year=None, month=None):
 
     if mb_config:
         eligible_prov_ids = list(mb_config.provenances.values_list('id', flat=True))
-        mb_commandes = commandes_mois.filter(
-            vente__client__provenance_id__in=eligible_prov_ids
-        ).order_by('date', 'id')
+        if eligible_prov_ids:
+            mb_commandes = commandes_mois.filter(
+                vente__client__provenance_id__in=eligible_prov_ids
+            ).order_by('date', 'id')
+        else:
+            mb_commandes = commandes_mois.order_by('date', 'id')
 
         seuil_marge_val = float(mb_config.seuil_marge)
         pct_ca = float(mb_config.regle_ca) / 100.0
@@ -67,7 +78,7 @@ def calculate_month_financials(year=None, month=None):
         comm_regle_benefice = 0.0
 
         for cmd in mb_commandes:
-            ca_l = float(cmd.quantite * cmd.prix_unitaire)
+            ca_l = float(cmd.sous_total)
             cout_l = float(cmd.quantite * cmd.prix_achat)
             benef_l = ca_l - cout_l
 
@@ -232,6 +243,7 @@ def sync_all_months(start_year=2026, start_month=9, webhook_url=None):
             'description': 'Licence Pro Madagascar',
             'details': {
                 'marge_nette': fin['marge_nette'],
+                'commission_cm': fin['commission_cm'],
                 'commission_mb': fin['commission_mb'],
                 'ca_total': fin['ca_total']
             }
@@ -272,8 +284,10 @@ _sync_lock = threading.Lock()
 
 def _debounced_sync(year, month):
     try:
+        close_old_connections()
         sync_month_to_google_sheet(year=year, month=month)
     finally:
+        close_old_connections()
         with _sync_lock:
             _sync_timers.pop((year, month), None)
 
