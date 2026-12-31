@@ -1,0 +1,3435 @@
+[
+{
+  "model": "accounts.role",
+  "pk": 1,
+  "fields": {
+    "nom": "admin",
+    "label": "Administrateur",
+    "point": 50
+  }
+},
+{
+  "model": "accounts.role",
+  "pk": 2,
+  "fields": {
+    "nom": "media_buyer",
+    "label": "Media Buyer",
+    "point": 10
+  }
+},
+{
+  "model": "accounts.role",
+  "pk": 3,
+  "fields": {
+    "nom": "community_manager",
+    "label": "Gestionnaire de Communauté",
+    "point": 20
+  }
+},
+{
+  "model": "accounts.utilisateur",
+  "fields": {
+    "password": "pbkdf2_sha256$1000000$ijGkrQ1q9nh1IMGTa5om5v$VvqGhf20ER7ZZlUpwMtUugaCKYD1Sda8dp28Q3WvLNY=",
+    "last_login": null,
+    "is_superuser": true,
+    "nom": "Rahajarijaona",
+    "prenom": "Mir",
+    "numero": "0382147262",
+    "email": "rahajarijaonamir@gmail.com",
+    "role": 1,
+    "is_active": true,
+    "is_staff": true,
+    "created_at": "2026-11-28T09:51:10.161Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "accounts.utilisateur",
+  "fields": {
+    "password": "pbkdf2_sha256$1000000$9UYIuGCtilJfzlutK2IUKU$zeCHtScce5KF8Wpotl1vXcw7zDc84YeK0Kz9+MEO3io=",
+    "last_login": null,
+    "is_superuser": false,
+    "nom": "Fenosoanirina",
+    "prenom": "Fideline",
+    "numero": "0340328787",
+    "email": "fenosoanirina@gmail.com",
+    "role": 2,
+    "is_active": true,
+    "is_staff": false,
+    "created_at": "2026-11-28T09:51:10.161Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "accounts.utilisateur",
+  "fields": {
+    "password": "pbkdf2_sha256$1000000$vcXFJgVTdoAPS6TUDSBXOt$7AdctgMRcctNUZVPtZo47fUubyzta0emIFyTA5sRm+8=",
+    "last_login": null,
+    "is_superuser": false,
+    "nom": "Lacouture",
+    "prenom": "Erlando Haskett",
+    "numero": "0348084165",
+    "email": "erlando.haskett@gmail.com",
+    "role": 2,
+    "is_active": true,
+    "is_staff": false,
+    "created_at": "2026-11-28T09:51:10.161Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "accounts.utilisateur",
+  "fields": {
+    "password": "pbkdf2_sha256$1000000$DnuerJkD9j9fHk7HQ2GoLt$qtTMCYXZJvRAT+tw7S1JApQqv7528581zM7PBZJrzS8=",
+    "last_login": null,
+    "is_superuser": false,
+    "nom": "Raben",
+    "prenom": "Stecy",
+    "numero": "0382736131",
+    "email": "cm@licencepro.mg",
+    "role": 3,
+    "is_active": true,
+    "is_staff": false,
+    "created_at": "2026-11-28T09:51:10.161Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 1,
+  "fields": {
+    "nom": "Google AI Pro (3 mois)",
+    "description": "Abonnement Google One AI Premium (Gemini Advanced 1.5 Pro / 2.0) avec 2 To de stockage cloud pendant 3 mois.",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "15000.00",
+    "created_at": "2026-11-28T09:51:10.571Z",
+    "updated_at": "2026-11-28T09:51:10.571Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 2,
+  "fields": {
+    "nom": "Google AI Pro (12 mois)",
+    "description": "Abonnement 1 an complet à Google AI Pro (Gemini Advanced, intégration Workspace et 2 To de stockage).",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "26000.00",
+    "created_at": "2026-11-28T09:51:10.571Z",
+    "updated_at": "2026-11-28T09:51:10.571Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 3,
+  "fields": {
+    "nom": "Google AI Pro (18 mois)",
+    "description": "Abonnement longue durée 18 mois à Google AI Pro (Gemini Advanced, 2 To de stockage cloud Google One).",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "45000.00",
+    "created_at": "2026-11-28T09:51:10.571Z",
+    "updated_at": "2026-11-28T09:51:10.571Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 4,
+  "fields": {
+    "nom": "Windows 11 Home",
+    "description": "Licence authentique Microsoft Windows 11 Famille (Home) 64-bit. Clé d'activation officielle à vie pour 1 PC.",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "15000.00",
+    "created_at": "2026-11-28T09:51:10.571Z",
+    "updated_at": "2026-11-28T09:51:10.571Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 5,
+  "fields": {
+    "nom": "Windows 11 Pro",
+    "description": "Licence authentique Microsoft Windows 11 Professionnel 64-bit. Inclut BitLocker, Bureau à distance et Hyper-V. Clé perpétuelle à vie pour 1 PC.",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "18000.00",
+    "created_at": "2026-11-28T09:51:10.571Z",
+    "updated_at": "2026-11-28T09:51:10.571Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 6,
+  "fields": {
+    "nom": "Office 2019 Pro Plus",
+    "description": "Suite complète Microsoft Office 2019 Professionnel Plus (Word, Excel, PowerPoint, Outlook, Access, Publisher). Licence perpétuelle à vie pour 1 PC.",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "15000.00",
+    "created_at": "2026-11-28T09:51:10.571Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 7,
+  "fields": {
+    "nom": "Office 2021 Pro Plus",
+    "description": "Dernière version sans abonnement de Microsoft Office 2021 Professionnel Plus. Performance accrue, mode sombre et nouvelles formules Excel. Licence à vie pour 1 PC.",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "20000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 8,
+  "fields": {
+    "nom": "Office 365",
+    "description": "Abonnement Microsoft 365 (Famille / Personnel) 1 an pour jusqu'à 5 appareils (PC, Mac, Tablettes, Mobiles) avec 1 To de stockage cloud OneDrive.",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "110000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 9,
+  "fields": {
+    "nom": "Canva Pro (1 an)",
+    "description": "Abonnement Canva Pro 1 an. Accès illimité à plus de 100 millions de modèles, photos, vidéos, suppression d'arrière-plan en 1 clic et redimensionnement magique.",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "30000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 10,
+  "fields": {
+    "nom": "CCleaner (1 an - 1 appareil)",
+    "description": "Licence CCleaner Professional 1 an pour 1 PC. Nettoyage approfondi, mise à jour automatique des pilotes et optimisation du démarrage.",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "20000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 11,
+  "fields": {
+    "nom": "McAfee (1 an - 1 appareil)",
+    "description": "Antivirus McAfee Total Protection 1 an pour 1 appareil. Protection temps réel contre les virus, ransomwares, chevaux de Troie et navigation sécurisée.",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "35000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 12,
+  "fields": {
+    "nom": "Avast Pro (1 an - 1 appareil)",
+    "description": "Avast Premium Security 1 an pour 1 appareil. Pare-feu avancé, bouclier anti-ransomware, protection des achats bancaires et de la webcam.",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "40000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 13,
+  "fields": {
+    "nom": "Express VPN (12 mois)",
+    "description": "Abonnement ExpressVPN 1 an. Serveurs ultra-rapides dans 105 pays, chiffrement de pointe et contournement garanti des restrictions géographiques.",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "50000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 14,
+  "fields": {
+    "nom": "Surfshark VPN (12 mois)",
+    "description": "Abonnement Surfshark VPN 12 mois. Connexions simultanées illimitées sur tous vos appareils, bloqueur de publicités CleanWeb et politique stricte sans journaux.",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "90000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 15,
+  "fields": {
+    "nom": "Autodesk",
+    "description": "Suite Autodesk",
+    "image": "",
+    "lien_achat": "https://www.g2a.com/autodesk-apps-collection-2027-pc-mac-1-device-1-year-autodesk-key-global-i10000515055001",
+    "prix_achat": "25000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 16,
+  "fields": {
+    "nom": "Microsoft Project Professional 2021",
+    "description": "Windows only",
+    "image": "",
+    "lien_achat": "https://www.premiumcdkeys.com/products/ms-project-professional-2021-retail-key?_pos=2&_sid=929ff5357&_ss=r",
+    "prix_achat": "20000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 17,
+  "fields": {
+    "nom": "Perplexity Pro 1 mois",
+    "description": "Il s'agit d'un compte",
+    "image": "",
+    "lien_achat": "https://www.g2a.com/perplexity-pro-1-month-perplexity-account-global-i10000505518001",
+    "prix_achat": "60000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 18,
+  "fields": {
+    "nom": "Microsoft Office 2024 Home & Business",
+    "description": "Microsoft Office 2024 Home & Business",
+    "image": "",
+    "lien_achat": "https://www.g2a.com/microsoft-office-2024-home-business-pc-microsoft-key-global-i10000508354001?suid=64ac6466-f5ae-42b7-ac97-578b21e9268e",
+    "prix_achat": "170000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 19,
+  "fields": {
+    "nom": "Compte Français",
+    "description": "Compte vazah izay foronona ho an ny client izay te ampiasa google flow, tsy mande irery fa miaraka aminah abonnement IA",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "10000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 20,
+  "fields": {
+    "nom": "Microsoft Office 2024 Pro Plus LTSC",
+    "description": "",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "7500.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-12-09T13:58:11.409Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 21,
+  "fields": {
+    "nom": "MS Project 2024 Pro",
+    "description": "",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "75000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 22,
+  "fields": {
+    "nom": "Adobe Acrobat 2020 Pro",
+    "description": "",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "100000.00",
+    "created_at": "2026-11-28T09:51:10.572Z",
+    "updated_at": "2026-11-28T09:51:10.572Z"
+  }
+},
+{
+  "model": "catalog.produit",
+  "pk": 23,
+  "fields": {
+    "nom": "Microsoft Visio Professional 2024 LTSC",
+    "description": "",
+    "image": "",
+    "lien_achat": "",
+    "prix_achat": "10000.00",
+    "created_at": "2026-12-26T15:17:17.359Z",
+    "updated_at": "2026-12-26T15:17:17.359Z"
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 1,
+  "fields": {
+    "produit": 1,
+    "prix": "29000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 2,
+  "fields": {
+    "produit": 2,
+    "prix": "49000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 3,
+  "fields": {
+    "produit": 3,
+    "prix": "89000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 4,
+  "fields": {
+    "produit": 4,
+    "prix": "39000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 5,
+  "fields": {
+    "produit": 5,
+    "prix": "49000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 6,
+  "fields": {
+    "produit": 6,
+    "prix": "39000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 7,
+  "fields": {
+    "produit": 7,
+    "prix": "49000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 8,
+  "fields": {
+    "produit": 8,
+    "prix": "199000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 9,
+  "fields": {
+    "produit": 9,
+    "prix": "69000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 10,
+  "fields": {
+    "produit": 10,
+    "prix": "49000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 11,
+  "fields": {
+    "produit": 11,
+    "prix": "79000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 12,
+  "fields": {
+    "produit": 12,
+    "prix": "89000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 13,
+  "fields": {
+    "produit": 13,
+    "prix": "99000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 14,
+  "fields": {
+    "produit": 14,
+    "prix": "189000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 15,
+  "fields": {
+    "produit": 15,
+    "prix": "50000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 16,
+  "fields": {
+    "produit": 16,
+    "prix": "69000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 17,
+  "fields": {
+    "produit": 17,
+    "prix": "77100.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 18,
+  "fields": {
+    "produit": 18,
+    "prix": "339000.00",
+    "created_at": "2026-11-28T09:51:10.906Z",
+    "updated_at": "2026-11-28T09:51:10.906Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 19,
+  "fields": {
+    "produit": 19,
+    "prix": "29700.00",
+    "created_at": "2026-11-28T09:51:10.907Z",
+    "updated_at": "2026-11-28T09:51:10.907Z",
+    "is_active": false
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 20,
+  "fields": {
+    "produit": 19,
+    "prix": "30000.00",
+    "created_at": "2026-11-28T09:51:10.907Z",
+    "updated_at": "2026-11-28T09:51:10.907Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 21,
+  "fields": {
+    "produit": 1,
+    "prix": "49000.00",
+    "created_at": "2026-11-28T09:51:10.907Z",
+    "updated_at": "2026-11-28T09:51:10.907Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 22,
+  "fields": {
+    "produit": 7,
+    "prix": "89000.00",
+    "created_at": "2026-11-28T09:51:10.907Z",
+    "updated_at": "2026-11-28T09:51:10.907Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 23,
+  "fields": {
+    "produit": 20,
+    "prix": "59000.00",
+    "created_at": "2026-11-28T09:51:10.907Z",
+    "updated_at": "2026-11-28T09:51:10.907Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 24,
+  "fields": {
+    "produit": 7,
+    "prix": "89000.00",
+    "created_at": "2026-11-28T09:51:10.907Z",
+    "updated_at": "2026-11-28T09:51:10.907Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 25,
+  "fields": {
+    "produit": 21,
+    "prix": "149000.00",
+    "created_at": "2026-11-28T09:51:10.907Z",
+    "updated_at": "2026-11-28T09:51:10.907Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 26,
+  "fields": {
+    "produit": 22,
+    "prix": "199000.00",
+    "created_at": "2026-11-28T09:51:10.907Z",
+    "updated_at": "2026-11-28T09:51:10.907Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.prix",
+  "pk": 27,
+  "fields": {
+    "produit": 23,
+    "prix": "59000.00",
+    "created_at": "2026-12-26T15:17:17.385Z",
+    "updated_at": "2026-12-26T15:17:17.385Z",
+    "is_active": true
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 1,
+  "fields": {
+    "produit": 1,
+    "description_activation": "1. Rendez-vous sur one.google.com\n2. Connectez-vous avec votre compte Google personnel.\n3. Acceptez l'invitation membre de la famille ou appliquez le lien d'activation fourni par Licence Pro Madagascar."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 2,
+  "fields": {
+    "produit": 2,
+    "description_activation": "1. Connectez-vous sur one.google.com avec votre compte Gmail.\n2. Cliquez sur le lien d'activation sécurisé transmis par notre équipe.\n3. Profitez de Gemini Advanced et des 2 To pendant 1 an."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 3,
+  "fields": {
+    "produit": 3,
+    "description_activation": "1. Rendez-vous sur one.google.com\n2. Validez le lien d'invitation sécurisé transmis par Licence Pro Madagascar.\n3. Accès garanti pendant 18 mois complets."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 4,
+  "fields": {
+    "produit": 4,
+    "description_activation": "1. Ouvrez Paramètres > Système > Activation.\n2. Cliquez sur 'Modifier la clé de produit'.\n3. Saisissez votre clé à 25 caractères (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).\n4. Cliquez sur 'Activer' en étant connecté à Internet."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 5,
+  "fields": {
+    "produit": 5,
+    "description_activation": "1. Allez dans Paramètres Windows > Système > Activation.\n2. Cliquez sur 'Modifier la clé de produit'.\n3. Entrez la clé officielle fournie.\n4. Si vous migrez depuis Windows 11 Home vers Pro, le système redémarrera pour installer les composants Pro automatiquement."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 6,
+  "fields": {
+    "produit": 6,
+    "description_activation": "1. Téléchargez l'installateur officiel Microsoft sur setup.office.com.\n2. Installez la suite bureautique.\n3. Lancez Word ou Excel et entrez la clé de produit à 25 caractères pour valider l'activation en ligne."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 7,
+  "fields": {
+    "produit": 7,
+    "description_activation": "1. Téléchargez l'ISO ou installateur officiel via setup.office.com.\n2. Procédez à l'installation complète.\n3. Ouvrez n'importe quelle application Office et saisissez votre clé d'activation officielle."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 8,
+  "fields": {
+    "produit": 8,
+    "description_activation": "1. Rendez-vous sur microsoft365.com/setup\n2. Connectez-vous avec votre compte Microsoft.\n3. Saisissez votre code d'activation de 25 caractères pour lier l'abonnement d'1 an et télécharger les applications sur vos 5 appareils."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 9,
+  "fields": {
+    "produit": 9,
+    "description_activation": "1. Créez ou connectez-vous à votre compte sur canva.com\n2. Cliquez sur le lien d'invitation d'équipe Canva Pro envoyé par Licence Pro Madagascar.\n3. Votre compte bascule immédiatement en statut Pro avec tous les éléments débloqués."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 10,
+  "fields": {
+    "produit": 10,
+    "description_activation": "1. Téléchargez CCleaner Professional sur ccleaner.com\n2. Ouvrez l'application, allez dans Options > À propos > Mettre à niveau vers Pro.\n3. Entrez votre nom et la clé d'enregistrement transmise."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 11,
+  "fields": {
+    "produit": 11,
+    "description_activation": "1. Rendez-vous sur mcafee.com/activate\n2. Saisissez votre clé de produit à 25 caractères.\n3. Téléchargez et installez l'agent McAfee sur votre appareil."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 12,
+  "fields": {
+    "produit": 12,
+    "description_activation": "1. Téléchargez Avast Premium Security sur avast.com\n2. Allez dans Menu > Mes abonnements > Saisir un code d'activation valide.\n3. Collez la clé d'activation fournie par Licence Pro Madagascar."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 13,
+  "fields": {
+    "produit": 13,
+    "description_activation": "1. Rendez-vous sur expressvpn.com/setup\n2. Connectez-vous avec vos identifiants fournis ou saisissez votre code d'activation.\n3. Téléchargez l'application ExpressVPN sur votre PC ou smartphone et connectez-vous."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 14,
+  "fields": {
+    "produit": 14,
+    "description_activation": "1. Téléchargez l'application Surfshark sur surfshark.com/download\n2. Connectez-vous à l'aide du compte pré-activé ou de la clé transmise par Licence Pro Madagascar.\n3. Activez la connexion sur autant d'appareils que souhaité."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 15,
+  "fields": {
+    "produit": 16,
+    "description_activation": "Raha mbola tsy napetrakao ny MS Project Professional 2021 dia azonao télécharge-na sy installer avy eto:  \nhttps://officecdn.microsoft.com/db/492350F6-3A01-4F97-B9C0-C7C6DDF67D60/media/en-US/ProjectPro2021Retail.img\n\nAorian’ny téléchargement ny fichier Setup dia araho ireto dingana ireto:\n\nDouble-clique na clique droit amin’ny fichier \"ProjectPro2021Retail.img\", avy eo tsindrio Mount\n\nDouble-clique na clique droit amin’ny fichier \"Setup\", avy eo tsindrio Open\n\nMiandry mandra-pahavitan’ny installation\n\nRaha efa napetrakao ny MS Project Professional 2021 dia araho ireto:\n\nTsindrio Start ary sokafy ilay application\n\nMiandry mandra-pisehoan’ny écran Activation\n\nAmpidiro ny Product Key azonao rehefa nividy ianao, avy eo tsindrio Activate\n\nVita, efa activé tanteraka izao ny MS Project Professional 2021 anao"
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 16,
+  "fields": {
+    "produit": 18,
+    "description_activation": "Clé d'activation Microsoft Office 2024 Home & Business : \n\n\nXXXXX-XXXXX-XXXXX-XXXXX-XXXXX\n\n\nGuide d'activation et d'installation : Office 2024 Famille et Petite Entreprise (Home & Business)\n\nCe guide s'applique aux licences Retail officielles liées à un compte Microsoft personnel ou professionnel.\nPrérequis indispensables\n1.\tConnexion Internet : Assurez-vous d'avoir une connexion stable pour le téléchargement des fichiers d'installation.\n2.\tDésinstallation des anciennes versions : Si une ancienne version d'Office (2016, 2019, 2021) ou un abonnement Microsoft 365 / version d'évaluation préinstallée est présent sur votre ordinateur :\na.\tAllez dans Paramètres > Applications > Applications installées.\nb.\tDésinstallez tous les logiciels Microsoft Office / Microsoft 365.\nc.\tRedémarrez votre PC.\n\nÉtape 1 : Associer la clé à votre compte Microsoft\n\n1.\tOuvrez votre navigateur web et rendez-vous sur la page officielle : setup.office.com.\n2.\tCliquez sur Se connecter (ou créez un compte si vous n'avez pas d'adresse Outlook/Hotmail/Gmail liée à Microsoft).\n3.\tConnectez-vous avec le compte Microsoft auquel vous souhaitez lier définitivement votre licence.\n4.\tSaisissez votre clé de produit à 25 caractères dans les cases prévues à cet effet.\n5.\tSélectionnez votre pays/région et votre langue (ex. Français), puis cliquez sur Suivant (ou Confirmer).\n\nÉtape 2 : Télécharger et installer Office\n\n    Une fois la clé validée, Microsoft associe la licence à votre compte et vous redirige automatiquement vers votre tableau de bord des services (account.microsoft.com/services).\n1.\tRepérez la ligne Office Famille et Petite Entreprise 2024 (ou Office Home & Business 2024).\n2.\tCliquez sur le bouton Installer.\n3.\tDans la fenêtre qui s'ouvre, choisissez la langue souhaitée et l'architecture (64 bits par défaut), puis cliquez sur Installer.\n4.\tVotre navigateur télécharge le fichier d'installation officiel (OfficeSetup.exe).\n5.\tDouble-cliquez sur ce fichier pour lancer l'installation. Laissez l'opération se dérouler jusqu'à l'affichage du message indiquant que l'installation est terminée.\n\nÉtape 3 : Activer le logiciel sur votre ordinateur\n\n1.\tOuvrez le menu Démarrer de Windows et lancez Word (ou Excel).\n2.\tÀ l'ouverture, une fenêtre vous invite à vous connecter : cliquez sur Se connecter.Renseignez l'adresse e-mail et le mot de passe du compte Microsoft utilisé à l'Étape 1.\n3.\t Acceptez les termes du contrat de licence si demandé.\n4.\tPour vérifier que l'activation est validée :\n5.\tOuvrez un document vide, cliquez sur le menu Fichier en haut à gauche, puis sur Compte (en bas à gauche).\n6.\tLa mention « Produit activé - Microsoft Office Famille et Petite Entreprise 2024 » s'affiche.\n\nEn cas de réinstallation future (ou changement de PC)\nLa clé de produit à 25 caractères ne sert qu'une seule fois.\nSi vous formatez votre ordinateur ou réinstallez Windows, ne ressaisissez pas la clé.\nConnectez-vous simplement sur account.microsoft.com/services avec votre compte, cliquez sur Installer, puis reconnectez-vous dans Word pour que l'activation se fasse automatiquement."
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 17,
+  "fields": {
+    "produit": 19,
+    "description_activation": ""
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 18,
+  "fields": {
+    "produit": 15,
+    "description_activation": ""
+  }
+},
+{
+  "model": "catalog.activation",
+  "pk": 19,
+  "fields": {
+    "produit": 20,
+    "description_activation": ""
+  }
+},
+{
+  "model": "clients.provenance",
+  "pk": 1,
+  "fields": {
+    "label": "Facebook"
+  }
+},
+{
+  "model": "clients.provenance",
+  "pk": 2,
+  "fields": {
+    "label": "WhatsApp"
+  }
+},
+{
+  "model": "clients.provenance",
+  "pk": 3,
+  "fields": {
+    "label": "Bouche à oreille"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 1,
+  "fields": {
+    "nom": "Her'son Andry Ravaly",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 2,
+  "fields": {
+    "nom": "Yaren Rakotonanaharry",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 3,
+  "fields": {
+    "nom": "Aina",
+    "numero": "+261 34 67 608 96",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 4,
+  "fields": {
+    "nom": "Chris Rzc",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 5,
+  "fields": {
+    "nom": "John TroisSeize",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 6,
+  "fields": {
+    "nom": "Soa Textile Broderie",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 7,
+  "fields": {
+    "nom": "Findra Randria",
+    "numero": "+261 34 41 768 66",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 8,
+  "fields": {
+    "nom": "Toni Andry",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 9,
+  "fields": {
+    "nom": "Hajarison ANDRIAMANARIVO",
+    "numero": "+261 34 83 005 16",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 10,
+  "fields": {
+    "nom": "Mahery",
+    "numero": "+261  34  61  200 64",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 11,
+  "fields": {
+    "nom": "Ïando Lee Randri",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 12,
+  "fields": {
+    "nom": "Rak Jocsata",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 13,
+  "fields": {
+    "nom": "Soniya",
+    "numero": "+261 34 90 419 07",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 14,
+  "fields": {
+    "nom": "Nessy",
+    "numero": "+261 34 35 400 54",
+    "provenance": 3,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 15,
+  "fields": {
+    "nom": "Emp Jhpiego",
+    "numero": "+261 34 02 632 97",
+    "provenance": 3,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 16,
+  "fields": {
+    "nom": "Fyarytra",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 17,
+  "fields": {
+    "nom": "Nantenaina Fitia",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 18,
+  "fields": {
+    "nom": "Ismaël",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 19,
+  "fields": {
+    "nom": "Lorenna Raza",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 20,
+  "fields": {
+    "nom": "Fitiavana Ram Ramiarantsoa",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 21,
+  "fields": {
+    "nom": "Erlando Haskett",
+    "numero": "",
+    "provenance": 3,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 22,
+  "fields": {
+    "nom": "Thierry Setra",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 23,
+  "fields": {
+    "nom": "Christian Grace Yuggelion",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 24,
+  "fields": {
+    "nom": "Manatsoa Jhpiego",
+    "numero": "0340263723",
+    "provenance": 3,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 25,
+  "fields": {
+    "nom": "Tsilavina RANDRIA",
+    "numero": "+261 34 14 988 88",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 26,
+  "fields": {
+    "nom": "Mpitily Ikiadimahatozosoa Fanomezana",
+    "numero": "",
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 27,
+  "fields": {
+    "nom": "Rkt Anthony",
+    "numero": "+261 34 57 707 71",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 28,
+  "fields": {
+    "nom": "Randrianarijaona",
+    "numero": "+261 33 12 434 94",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 29,
+  "fields": {
+    "nom": "Rakotomalala Toky",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 30,
+  "fields": {
+    "nom": "Mampioon Randriana",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 31,
+  "fields": {
+    "nom": "RAMAROVELO Maheriambinina",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 32,
+  "fields": {
+    "nom": "Razazanohery Andrianirina",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 33,
+  "fields": {
+    "nom": "Tahiana Rajaonarison",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 34,
+  "fields": {
+    "nom": "Lalaina Arnaud",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 35,
+  "fields": {
+    "nom": "Miantsa",
+    "numero": "+261 34 11 915 95",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 36,
+  "fields": {
+    "nom": "ꃳꄲꄲꂵ ꃳꄲꄲꂵ",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 37,
+  "fields": {
+    "nom": "RAZAFIMAMPIONINA",
+    "numero": "+261 38 69 520 95",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 38,
+  "fields": {
+    "nom": "Soafara Rak",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 39,
+  "fields": {
+    "nom": "Nina",
+    "numero": "+261 32 56 300 86",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 40,
+  "fields": {
+    "nom": "donnatotsimiala@gmail.com",
+    "numero": "+261 38 77 446 39",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 41,
+  "fields": {
+    "nom": "Elyance",
+    "numero": "+261 34 09 650 66",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 42,
+  "fields": {
+    "nom": "Unitrend2",
+    "numero": "+261 38 30 133 34",
+    "provenance": 3,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 43,
+  "fields": {
+    "nom": "Patrick Jean Norin",
+    "numero": "+261 34 40 329 97",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 44,
+  "fields": {
+    "nom": "Ibrahim Ahmed",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 45,
+  "fields": {
+    "nom": "Razafindraibe",
+    "numero": "+261 34 13 130 86",
+    "provenance": 2,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 46,
+  "fields": {
+    "nom": "Njaka Rajaonarison",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 47,
+  "fields": {
+    "nom": "Harena Rakotondravoavy",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-11-28T09:51:12.039Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 48,
+  "fields": {
+    "nom": "Hasina Andrianambinintsoa",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-11-28T09:49:14.484Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 49,
+  "fields": {
+    "nom": "TSIKIVY AUGUSTIN",
+    "numero": "+262 692 28 45 97",
+    "provenance": 2,
+    "created_at": "2026-12-09T13:51:37.109Z"
+  }
+},
+{
+  "model": "clients.client",
+  "pk": 50,
+  "fields": {
+    "nom": "Ced Guevara",
+    "numero": null,
+    "provenance": 1,
+    "created_at": "2026-12-26T15:16:11.876Z"
+  }
+},
+{
+  "model": "sales.methodepaiement",
+  "pk": 1,
+  "fields": {
+    "label": "MVola (Telma)",
+    "details": "Numéro MVola : 034 03 207 87\nTitulaire : Fideline\nValider via #111#",
+    "is_active": true
+  }
+},
+{
+  "model": "sales.methodepaiement",
+  "pk": 2,
+  "fields": {
+    "label": "Orange Money",
+    "details": "Numéro Orange Money : 037 75 667 72\nTitulaire : Fideline\nValider via #144#",
+    "is_active": true
+  }
+},
+{
+  "model": "sales.methodepaiement",
+  "pk": 3,
+  "fields": {
+    "label": "Espèces (En main propre)",
+    "details": "Paiement en espèces lors de la remise de la licence / en main propre.",
+    "is_active": true
+  }
+},
+{
+  "model": "sales.fournisseur",
+  "pk": 1,
+  "fields": {
+    "nom": "Kinguin",
+    "contact": "Support Kinguin",
+    "site_web": "https://www.kinguin.net",
+    "notes": null,
+    "is_active": true,
+    "created_at": "2026-11-28T09:51:12.736Z"
+  }
+},
+{
+  "model": "sales.fournisseur",
+  "pk": 2,
+  "fields": {
+    "nom": "kinguin",
+    "contact": null,
+    "site_web": "https://www.kinguin.net/",
+    "notes": null,
+    "is_active": true,
+    "created_at": "2026-11-28T09:51:12.736Z"
+  }
+},
+{
+  "model": "sales.fournisseur",
+  "pk": 3,
+  "fields": {
+    "nom": "G2A",
+    "contact": null,
+    "site_web": "G2A.com",
+    "notes": null,
+    "is_active": true,
+    "created_at": "2026-11-28T09:51:12.736Z"
+  }
+},
+{
+  "model": "sales.fournisseur",
+  "pk": 4,
+  "fields": {
+    "nom": "Premiumcdkey",
+    "contact": null,
+    "site_web": "https://www.premiumcdkeys.com/",
+    "notes": null,
+    "is_active": true,
+    "created_at": "2026-11-28T09:51:12.736Z"
+  }
+},
+{
+  "model": "sales.fournisseur",
+  "pk": 5,
+  "fields": {
+    "nom": "U7BUY",
+    "contact": null,
+    "site_web": "https://www.u7buy.com/",
+    "notes": null,
+    "is_active": true,
+    "created_at": "2026-11-28T09:51:12.736Z"
+  }
+},
+{
+  "model": "sales.fournisseur",
+  "pk": 6,
+  "fields": {
+    "nom": "key-wrld",
+    "contact": null,
+    "site_web": "https://key-wrld.com",
+    "notes": null,
+    "is_active": true,
+    "created_at": "2026-11-28T09:51:12.736Z"
+  }
+},
+{
+  "model": "sales.fournisseur",
+  "pk": 7,
+  "fields": {
+    "nom": "Keys4us",
+    "contact": null,
+    "site_web": "https://keys4us.com/",
+    "notes": null,
+    "is_active": true,
+    "created_at": "2026-12-26T15:17:47.724Z"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 2,
+  "fields": {
+    "date": "2026-09-13T15:59:00Z",
+    "client": 1,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 3,
+  "fields": {
+    "date": "2026-09-13T15:33:00Z",
+    "client": 2,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 4,
+  "fields": {
+    "date": "2026-09-14T10:59:00Z",
+    "client": 3,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 5,
+  "fields": {
+    "date": "2026-09-14T16:48:00Z",
+    "client": 4,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 6,
+  "fields": {
+    "date": "2026-09-15T07:05:00Z",
+    "client": 5,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 7,
+  "fields": {
+    "date": "2026-09-14T15:21:00Z",
+    "client": 6,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 8,
+  "fields": {
+    "date": "2026-09-14T09:44:00Z",
+    "client": 7,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 9,
+  "fields": {
+    "date": "2026-09-16T07:11:00Z",
+    "client": 7,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 10,
+  "fields": {
+    "date": "2026-09-16T15:59:00Z",
+    "client": 8,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 11,
+  "fields": {
+    "date": "2026-09-18T09:57:00Z",
+    "client": 9,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 12,
+  "fields": {
+    "date": "2026-09-18T11:06:00Z",
+    "client": 10,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 13,
+  "fields": {
+    "date": "2026-09-22T15:38:00Z",
+    "client": 11,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 14,
+  "fields": {
+    "date": "2026-09-25T20:26:00Z",
+    "client": 12,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 15,
+  "fields": {
+    "date": "2026-09-25T20:28:00Z",
+    "client": 13,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 16,
+  "fields": {
+    "date": "2026-09-24T06:17:00Z",
+    "client": 15,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 17,
+  "fields": {
+    "date": "2026-09-18T06:47:00Z",
+    "client": 14,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 3,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 18,
+  "fields": {
+    "date": "2026-09-26T06:44:00Z",
+    "client": 16,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 19,
+  "fields": {
+    "date": "2026-09-26T14:58:00Z",
+    "client": 17,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 20,
+  "fields": {
+    "date": "2026-09-22T15:04:00Z",
+    "client": 18,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 3,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 21,
+  "fields": {
+    "date": "2026-09-28T06:12:00Z",
+    "client": 19,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 22,
+  "fields": {
+    "date": "2026-09-28T13:39:00Z",
+    "client": 20,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 23,
+  "fields": {
+    "date": "2026-09-28T15:19:00Z",
+    "client": 16,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 24,
+  "fields": {
+    "date": "2026-09-29T11:39:00Z",
+    "client": 21,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "MN142AA4716B"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 25,
+  "fields": {
+    "date": "2026-09-30T18:05:00Z",
+    "client": 22,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000165958465"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 26,
+  "fields": {
+    "date": "2026-10-01T08:26:00Z",
+    "client": 23,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000166007327"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 27,
+  "fields": {
+    "date": "2026-10-01T18:11:00Z",
+    "client": 22,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 2,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": "R61436514EEC"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 28,
+  "fields": {
+    "date": "2026-10-02T10:43:00Z",
+    "client": 24,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": "KN1439C69C93"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 29,
+  "fields": {
+    "date": "2026-10-03T15:33:00Z",
+    "client": 25,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": "6J143EEF90D8"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 30,
+  "fields": {
+    "date": "2026-10-05T06:19:00Z",
+    "client": 26,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": "W014485BE981"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 31,
+  "fields": {
+    "date": "2026-10-05T19:00:00Z",
+    "client": 27,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 2,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": "RI144B1B0132"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 32,
+  "fields": {
+    "date": "2026-10-06T14:23:00Z",
+    "client": 16,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 33,
+  "fields": {
+    "date": "2026-10-07T06:02:00Z",
+    "client": 28,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 3,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000166505319"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 34,
+  "fields": {
+    "date": "2026-10-07T08:18:00Z",
+    "client": 29,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 2,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "FZ14530ACCB6"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 35,
+  "fields": {
+    "date": "2026-10-12T13:26:00Z",
+    "client": 30,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "FG146DDF30B5"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 36,
+  "fields": {
+    "date": "2026-10-13T06:49:00Z",
+    "client": 31,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "Q71471B4501C"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 37,
+  "fields": {
+    "date": "2026-10-13T07:20:00Z",
+    "client": 32,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "A5147284E631"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 41,
+  "fields": {
+    "date": "2026-10-15T05:03:00Z",
+    "client": 33,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1384497"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 42,
+  "fields": {
+    "date": "2026-10-15T05:18:00Z",
+    "client": 33,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1384514"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 43,
+  "fields": {
+    "date": "2026-10-15T08:26:00Z",
+    "client": 33,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000167229652"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 44,
+  "fields": {
+    "date": "2026-10-15T09:07:00Z",
+    "client": 34,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "IH147C7A23BA"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 45,
+  "fields": {
+    "date": "2026-10-15T11:56:00Z",
+    "client": 33,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000167240184"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 46,
+  "fields": {
+    "date": "2026-10-17T07:05:00Z",
+    "client": 35,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 47,
+  "fields": {
+    "date": "2026-10-19T18:40:00Z",
+    "client": 36,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "CE149322A301"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 48,
+  "fields": {
+    "date": "2026-10-20T11:42:00Z",
+    "client": 33,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 3,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 49,
+  "fields": {
+    "date": "2026-10-21T10:54:00Z",
+    "client": 37,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 50,
+  "fields": {
+    "date": "2026-10-21T11:29:00Z",
+    "client": 38,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "WE149BDEFFD6"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 51,
+  "fields": {
+    "date": "2026-10-21T19:09:00Z",
+    "client": 39,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 52,
+  "fields": {
+    "date": "2026-10-22T15:26:00Z",
+    "client": 40,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 2,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "AR149F8F8A1C"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 53,
+  "fields": {
+    "date": "2026-10-23T06:27:00Z",
+    "client": 41,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "W314A519B0EB"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 54,
+  "fields": {
+    "date": "2026-11-10T13:00:00Z",
+    "client": 42,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 5,
+    "numero_commande_fournisseur": "u7s2120133067921952770"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 55,
+  "fields": {
+    "date": "2026-11-16T05:38:00Z",
+    "client": 43,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1431564"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 56,
+  "fields": {
+    "date": "2026-11-17T06:07:00Z",
+    "client": 44,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 2,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1433176"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 57,
+  "fields": {
+    "date": "2026-11-17T08:14:00Z",
+    "client": 45,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 3,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1433262"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 58,
+  "fields": {
+    "date": "2026-11-18T16:55:00Z",
+    "client": 46,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 2,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 59,
+  "fields": {
+    "date": "2026-11-18T19:32:00Z",
+    "client": 46,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 2,
+    "fournisseur": 6,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 60,
+  "fields": {
+    "date": "2026-11-19T12:09:00Z",
+    "client": 47,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 2,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 61,
+  "fields": {
+    "date": "2026-11-23T13:36:00Z",
+    "client": 16,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000170950621"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 62,
+  "fields": {
+    "date": "2026-11-23T17:05:00Z",
+    "client": 33,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 63,
+  "fields": {
+    "date": "2026-11-27T09:49:00Z",
+    "client": 48,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 65,
+  "fields": {
+    "date": "2026-12-09T13:58:00Z",
+    "client": 49,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 3,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 66,
+  "fields": {
+    "date": "2026-12-24T07:41:00Z",
+    "client": 33,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1484991"
+  }
+},
+{
+  "model": "sales.vente",
+  "pk": 67,
+  "fields": {
+    "date": "2026-12-26T15:17:00Z",
+    "client": 50,
+    "user_affilie": [
+      "rahajarijaonamir@gmail.com"
+    ],
+    "methode_paiement": 1,
+    "fournisseur": 7,
+    "numero_commande_fournisseur": "625824"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 5,
+  "fields": {
+    "vente": 2,
+    "produit": 2,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-09-13T15:59:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 6,
+  "fields": {
+    "vente": 2,
+    "produit": 10,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "20000.00",
+    "date": "2026-09-13T15:59:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 7,
+  "fields": {
+    "vente": 3,
+    "produit": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-09-13T15:33:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 8,
+  "fields": {
+    "vente": 4,
+    "produit": 7,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "20000.00",
+    "date": "2026-09-14T10:59:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 9,
+  "fields": {
+    "vente": 5,
+    "produit": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "29000.00",
+    "prix_achat": "15000.00",
+    "date": "2026-09-14T16:48:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 10,
+  "fields": {
+    "vente": 6,
+    "produit": 3,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "69000.00",
+    "prix_achat": "45000.00",
+    "date": "2026-09-15T07:05:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 11,
+  "fields": {
+    "vente": 7,
+    "produit": 15,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "50000.00",
+    "prix_achat": "25000.00",
+    "date": "2026-09-14T15:21:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 12,
+  "fields": {
+    "vente": 8,
+    "produit": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "29000.00",
+    "prix_achat": "15000.00",
+    "date": "2026-09-14T09:44:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 13,
+  "fields": {
+    "vente": 9,
+    "produit": 7,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "20000.00",
+    "date": "2026-09-16T07:11:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 14,
+  "fields": {
+    "vente": 10,
+    "produit": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-09-16T15:59:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 15,
+  "fields": {
+    "vente": 11,
+    "produit": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-09-18T09:57:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 16,
+  "fields": {
+    "vente": 12,
+    "produit": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-09-18T11:06:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 17,
+  "fields": {
+    "vente": 13,
+    "produit": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-09-22T15:38:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 18,
+  "fields": {
+    "vente": 14,
+    "produit": 1,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "29000.00",
+    "prix_achat": "15000.00",
+    "date": "2026-09-25T20:26:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 19,
+  "fields": {
+    "vente": 15,
+    "produit": 9,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "69000.00",
+    "prix_achat": "30000.00",
+    "date": "2026-09-25T20:28:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 20,
+  "fields": {
+    "vente": 16,
+    "produit": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-09-24T06:17:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 21,
+  "fields": {
+    "vente": 17,
+    "produit": 3,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "89000.00",
+    "prix_achat": "45000.00",
+    "date": "2026-09-18T06:47:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 25,
+  "fields": {
+    "vente": 18,
+    "produit": 15,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "50000.00",
+    "prix_achat": "25000.00",
+    "date": "2026-09-26T06:44:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 26,
+  "fields": {
+    "vente": 18,
+    "produit": 7,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "20000.00",
+    "date": "2026-09-26T06:44:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 27,
+  "fields": {
+    "vente": 18,
+    "produit": 11,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "70000.00",
+    "prix_achat": "35000.00",
+    "date": "2026-09-26T06:44:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 28,
+  "fields": {
+    "vente": 19,
+    "produit": 7,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "20000.00",
+    "date": "2026-09-26T14:58:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 29,
+  "fields": {
+    "vente": 20,
+    "produit": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-09-22T15:04:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 30,
+  "fields": {
+    "vente": 21,
+    "produit": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-09-28T06:12:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 32,
+  "fields": {
+    "vente": 22,
+    "produit": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-09-28T13:39:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 33,
+  "fields": {
+    "vente": 23,
+    "produit": 16,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "69000.00",
+    "prix_achat": "20000.00",
+    "date": "2026-09-28T15:19:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 34,
+  "fields": {
+    "vente": 24,
+    "produit": 2,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "MN142AA4716B",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-09-29T11:39:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 35,
+  "fields": {
+    "vente": 25,
+    "produit": 1,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000165958465",
+    "quantite": 1,
+    "prix_unitaire": "29000.00",
+    "prix_achat": "15000.00",
+    "date": "2026-09-30T18:05:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 36,
+  "fields": {
+    "vente": 26,
+    "produit": 1,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000166007327",
+    "quantite": 1,
+    "prix_unitaire": "29000.00",
+    "prix_achat": "15000.00",
+    "date": "2026-10-01T08:26:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 37,
+  "fields": {
+    "vente": 27,
+    "produit": 9,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": "R61436514EEC",
+    "quantite": 1,
+    "prix_unitaire": "69000.00",
+    "prix_achat": "30000.00",
+    "date": "2026-10-01T18:11:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 39,
+  "fields": {
+    "vente": 29,
+    "produit": 1,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": "6J143EEF90D8",
+    "quantite": 1,
+    "prix_unitaire": "29000.00",
+    "prix_achat": "15000.00",
+    "date": "2026-10-03T15:33:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 40,
+  "fields": {
+    "vente": 28,
+    "produit": 2,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": "KN1439C69C93",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-10-02T10:43:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 41,
+  "fields": {
+    "vente": 30,
+    "produit": 2,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": "W014485BE981",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-10-05T06:19:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 42,
+  "fields": {
+    "vente": 31,
+    "produit": 2,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": "RI144B1B0132",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-10-05T19:00:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 43,
+  "fields": {
+    "vente": 32,
+    "produit": 16,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "69000.00",
+    "prix_achat": "20000.00",
+    "date": "2026-10-06T14:23:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 44,
+  "fields": {
+    "vente": 32,
+    "produit": 7,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "20000.00",
+    "date": "2026-10-06T14:23:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 45,
+  "fields": {
+    "vente": 32,
+    "produit": 15,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "50000.00",
+    "prix_achat": "25000.00",
+    "date": "2026-10-06T14:23:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 46,
+  "fields": {
+    "vente": 32,
+    "produit": 12,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "37000.00",
+    "prix_achat": "40000.00",
+    "date": "2026-10-06T14:23:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 47,
+  "fields": {
+    "vente": 33,
+    "produit": 17,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000166505319",
+    "quantite": 1,
+    "prix_unitaire": "79000.00",
+    "prix_achat": "60000.00",
+    "date": "2026-10-07T06:02:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 49,
+  "fields": {
+    "vente": 34,
+    "produit": 1,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "9P1453107FDE",
+    "quantite": 1,
+    "prix_unitaire": "29000.00",
+    "prix_achat": "15000.00",
+    "date": "2026-10-07T08:18:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 50,
+  "fields": {
+    "vente": 35,
+    "produit": 2,
+    "fournisseur": 1,
+    "numero_commande_fournisseur": "FG146DDF30B5",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-10-12T13:26:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 51,
+  "fields": {
+    "vente": 36,
+    "produit": 2,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "Q71471B4501C",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-10-13T06:49:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 52,
+  "fields": {
+    "vente": 37,
+    "produit": 2,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "A5147284E631",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-10-13T07:20:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 56,
+  "fields": {
+    "vente": 41,
+    "produit": 5,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1384497",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "18000.00",
+    "date": "2026-10-15T05:03:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 57,
+  "fields": {
+    "vente": 42,
+    "produit": 5,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1384514",
+    "quantite": 2,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "18000.00",
+    "date": "2026-10-15T05:18:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 58,
+  "fields": {
+    "vente": 43,
+    "produit": 18,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000167229652",
+    "quantite": 1,
+    "prix_unitaire": "339000.00",
+    "prix_achat": "170000.00",
+    "date": "2026-10-15T08:26:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 60,
+  "fields": {
+    "vente": 45,
+    "produit": 18,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000167240184",
+    "quantite": 1,
+    "prix_unitaire": "339000.00",
+    "prix_achat": "170000.00",
+    "date": "2026-10-15T11:56:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 61,
+  "fields": {
+    "vente": 44,
+    "produit": 1,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "IH147C7A23BA",
+    "quantite": 1,
+    "prix_unitaire": "29000.00",
+    "prix_achat": "15000.00",
+    "date": "2026-10-15T09:07:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 62,
+  "fields": {
+    "vente": 44,
+    "produit": 1,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "NF147DFCD622",
+    "quantite": 1,
+    "prix_unitaire": "0.00",
+    "prix_achat": "15000.00",
+    "date": "2026-10-15T09:07:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 63,
+  "fields": {
+    "vente": 46,
+    "produit": 2,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "ME148654E406",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-10-17T07:05:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 64,
+  "fields": {
+    "vente": 47,
+    "produit": 1,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "CE149322A301",
+    "quantite": 1,
+    "prix_unitaire": "29000.00",
+    "prix_achat": "15000.00",
+    "date": "2026-10-19T18:40:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 65,
+  "fields": {
+    "vente": 48,
+    "produit": 18,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000167694793",
+    "quantite": 1,
+    "prix_unitaire": "339000.00",
+    "prix_achat": "170000.00",
+    "date": "2026-10-20T11:42:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 66,
+  "fields": {
+    "vente": 48,
+    "produit": 5,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1393161",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "18000.00",
+    "date": "2026-10-20T11:42:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 68,
+  "fields": {
+    "vente": 50,
+    "produit": 1,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "WE149BDEFFD6",
+    "quantite": 1,
+    "prix_unitaire": "29000.00",
+    "prix_achat": "15000.00",
+    "date": "2026-10-21T11:29:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 69,
+  "fields": {
+    "vente": 49,
+    "produit": 2,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "+261 38 69 520 95",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-10-21T10:54:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 72,
+  "fields": {
+    "vente": 52,
+    "produit": 2,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "AR149F8F8A1C",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-10-22T15:26:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 73,
+  "fields": {
+    "vente": 51,
+    "produit": 19,
+    "fournisseur": null,
+    "numero_commande_fournisseur": null,
+    "quantite": 1,
+    "prix_unitaire": "30000.00",
+    "prix_achat": "10000.00",
+    "date": "2026-10-21T19:09:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 74,
+  "fields": {
+    "vente": 51,
+    "produit": 2,
+    "fournisseur": null,
+    "numero_commande_fournisseur": "H214A054D487",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-10-21T19:09:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 75,
+  "fields": {
+    "vente": 53,
+    "produit": 2,
+    "fournisseur": 2,
+    "numero_commande_fournisseur": "W314A519B0EB",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "26000.00",
+    "date": "2026-10-23T06:27:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 76,
+  "fields": {
+    "vente": 54,
+    "produit": 1,
+    "fournisseur": 5,
+    "numero_commande_fournisseur": "u7s2120133067921952770",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "15000.00",
+    "date": "2026-11-10T13:00:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 77,
+  "fields": {
+    "vente": 55,
+    "produit": 7,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1431564",
+    "quantite": 1,
+    "prix_unitaire": "89000.00",
+    "prix_achat": "20000.00",
+    "date": "2026-11-16T05:38:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 78,
+  "fields": {
+    "vente": 56,
+    "produit": 20,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1433176",
+    "quantite": 1,
+    "prix_unitaire": "59000.00",
+    "prix_achat": "10000.00",
+    "date": "2026-11-17T06:07:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 79,
+  "fields": {
+    "vente": 57,
+    "produit": 7,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1433262",
+    "quantite": 1,
+    "prix_unitaire": "89000.00",
+    "prix_achat": "20000.00",
+    "date": "2026-11-17T08:14:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 81,
+  "fields": {
+    "vente": 57,
+    "produit": 7,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1433262",
+    "quantite": 1,
+    "prix_unitaire": "89000.00",
+    "prix_achat": "20000.00",
+    "date": "2026-11-17T08:14:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 82,
+  "fields": {
+    "vente": 58,
+    "produit": 20,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1435598",
+    "quantite": 1,
+    "prix_unitaire": "59000.00",
+    "prix_achat": "10000.00",
+    "date": "2026-11-18T16:55:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 83,
+  "fields": {
+    "vente": 58,
+    "produit": 5,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1435596",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "5000.00",
+    "date": "2026-11-18T16:55:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 84,
+  "fields": {
+    "vente": 59,
+    "produit": 22,
+    "fournisseur": 6,
+    "numero_commande_fournisseur": "378381",
+    "quantite": 1,
+    "prix_unitaire": "200000.00",
+    "prix_achat": "100000.00",
+    "date": "2026-11-18T19:32:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 85,
+  "fields": {
+    "vente": 59,
+    "produit": 21,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000170461255",
+    "quantite": 1,
+    "prix_unitaire": "150000.00",
+    "prix_achat": "75000.00",
+    "date": "2026-11-18T19:32:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 86,
+  "fields": {
+    "vente": 60,
+    "produit": 20,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1436763",
+    "quantite": 1,
+    "prix_unitaire": "59000.00",
+    "prix_achat": "10000.00",
+    "date": "2026-11-19T12:09:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 88,
+  "fields": {
+    "vente": 61,
+    "produit": 15,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000170950621",
+    "quantite": 2,
+    "prix_unitaire": "59000.00",
+    "prix_achat": "10000.00",
+    "date": "2026-11-23T13:36:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 89,
+  "fields": {
+    "vente": 62,
+    "produit": 5,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1442713",
+    "quantite": 3,
+    "prix_unitaire": "39000.00",
+    "prix_achat": "5000.00",
+    "date": "2026-11-23T17:05:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 90,
+  "fields": {
+    "vente": 62,
+    "produit": 5,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1442714",
+    "quantite": 2,
+    "prix_unitaire": "39000.00",
+    "prix_achat": "5000.00",
+    "date": "2026-11-23T17:05:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 91,
+  "fields": {
+    "vente": 63,
+    "produit": 9,
+    "fournisseur": 3,
+    "numero_commande_fournisseur": "92000171280496",
+    "quantite": 1,
+    "prix_unitaire": "59000.00",
+    "prix_achat": "30000.00",
+    "date": "2026-11-27T09:49:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 93,
+  "fields": {
+    "vente": 65,
+    "produit": 20,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1464826",
+    "quantite": 3,
+    "prix_unitaire": "59000.00",
+    "prix_achat": "7500.00",
+    "date": "2026-12-09T13:58:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 94,
+  "fields": {
+    "vente": 66,
+    "produit": 5,
+    "fournisseur": 4,
+    "numero_commande_fournisseur": "1484991",
+    "quantite": 1,
+    "prix_unitaire": "49000.00",
+    "prix_achat": "18000.00",
+    "date": "2026-12-24T07:41:00Z"
+  }
+},
+{
+  "model": "sales.commande",
+  "pk": 95,
+  "fields": {
+    "vente": 67,
+    "produit": 23,
+    "fournisseur": 7,
+    "numero_commande_fournisseur": "625824",
+    "quantite": 1,
+    "prix_unitaire": "59000.00",
+    "prix_achat": "10000.00",
+    "date": "2026-12-26T15:17:00Z"
+  }
+},
+{
+  "model": "sales.mediabuyercommission",
+  "pk": 1,
+  "fields": {
+    "cout_pub": "50000.00",
+    "regle_ca": "10.00",
+    "regle_benefice": "30.00",
+    "seuil_marge": "40.00",
+    "base_recouvrement": "benefice",
+    "is_active": true,
+    "created_at": "2026-11-28T09:51:13.846Z",
+    "updated_at": "2026-11-28T09:51:13.846Z",
+    "provenances": [
+      1,
+      2
+    ]
+  }
+},
+{
+  "model": "sales.communitymanagercommission",
+  "pk": 1,
+  "fields": {
+    "nom": "",
+    "taux_commission": "20.00",
+    "date_debut": "2026-10-17",
+    "date_fin": "2026-12-07",
+    "is_active": true,
+    "notes": "Commission 20% sur la marge pour la Gestionnaire de Communauté",
+    "created_at": "2026-11-28T09:51:14.664Z",
+    "updated_at": "2026-12-08T13:30:16.639Z",
+    "provenances": [
+      1,
+      2
+    ]
+  }
+}
+]
