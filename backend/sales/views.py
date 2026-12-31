@@ -1,5 +1,8 @@
+import sqlite3
 from decimal import Decimal, InvalidOperation
-from datetime import datetime
+from datetime import datetime, timezone as dt_timezone
+from pathlib import Path
+from django.conf import settings
 from django.utils import timezone
 from rest_framework import viewsets, permissions, status, exceptions
 from rest_framework.decorators import action
@@ -1117,6 +1120,136 @@ class GoogleSheetSyncView(APIView):
 
         http_status = status.HTTP_200_OK if result.get('status') == 'success' else status.HTTP_400_BAD_REQUEST
         return Response(result, status=http_status)
+
+
+def _get_sqlite_path():
+    db_conf = settings.DATABASES.get('default', {})
+    if db_conf.get('ENGINE') != 'django.db.backends.sqlite3':
+        return None
+    raw_name = db_conf.get('NAME')
+    if not raw_name:
+        return None
+    name_str = str(raw_name)
+    if name_str == ':memory:' or name_str.startswith('file::memory:'):
+        return None
+    return Path(name_str)
+
+
+def _get_backups_dir():
+    return Path(settings.BASE_DIR) / 'backups'
+
+
+class BackupDatabaseView(APIView):
+    """
+    Endpoint d'administration pour créer une sauvegarde atomique à chaud de la base SQLite.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        if not _is_sales_admin(request.user):
+            return Response(
+                {"error": "Permission refusée. Seul un administrateur peut consulter les sauvegardes."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        src_path = _get_sqlite_path()
+        backups_dir = _get_backups_dir()
+        db_size_bytes = src_path.stat().st_size if (src_path and src_path.exists()) else None
+
+        backup_files = []
+        if backups_dir.exists() and backups_dir.is_dir():
+            backup_files = sorted(
+                (p for p in backups_dir.glob('*.sqlite3') if p.is_file()),
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )
+
+        last_backup = None
+        if backup_files:
+            latest = backup_files[0]
+            latest_stat = latest.stat()
+            last_backup = {
+                'filename': latest.name,
+                'size_bytes': latest_stat.st_size,
+                'created_at': datetime.fromtimestamp(latest_stat.st_mtime, tz=dt_timezone.utc).isoformat(),
+            }
+
+        return Response({
+            'is_sqlite': src_path is not None,
+            'db_size_bytes': db_size_bytes,
+            'backups_dir': str(backups_dir),
+            'backup_count': len(backup_files),
+            'last_backup': last_backup,
+        })
+
+    def post(self, request):
+        if not _is_sales_admin(request.user):
+            return Response(
+                {"error": "Permission refusée. Seul un administrateur peut créer une sauvegarde."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        src_path = _get_sqlite_path()
+        if src_path is None or not src_path.exists():
+            return Response(
+                {"error": "La sauvegarde SQLite directe n'est pas disponible (base non SQLite ou fichier introuvable)."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        backups_dir = _get_backups_dir()
+        backups_dir.mkdir(parents=True, exist_ok=True)
+
+        timestamp = timezone.localtime(timezone.now()).strftime('%Y-%m-%d_%H%M%S')
+        base_name = f"licence_pro_backup_{timestamp}"
+        filename = f"{base_name}.sqlite3"
+        dst_path = backups_dir / filename
+        counter = 1
+        while dst_path.exists():
+            filename = f"{base_name}_{counter}.sqlite3"
+            dst_path = backups_dir / filename
+            counter += 1
+
+        src = None
+        dst = None
+        backup_ok = False
+        try:
+            src = sqlite3.connect(str(src_path))
+            dst = sqlite3.connect(str(dst_path))
+            src.backup(dst)
+            check_row = dst.execute("PRAGMA integrity_check").fetchone()
+            if not check_row or str(check_row[0]).lower() != 'ok':
+                detail = check_row[0] if check_row else "no result"
+                raise sqlite3.DatabaseError(f"Vérification d'intégrité échouée : {detail}")
+            backup_ok = True
+        except Exception as exc:
+            return Response(
+                {"error": f"Échec de la sauvegarde : {exc}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+        finally:
+            if dst is not None:
+                dst.close()
+            if src is not None:
+                src.close()
+            if not backup_ok and dst_path.exists():
+                try:
+                    dst_path.unlink()
+                except OSError:
+                    pass
+
+        stat = dst_path.stat()
+        created_at = datetime.fromtimestamp(stat.st_mtime, tz=dt_timezone.utc).isoformat()
+        return Response(
+            {
+                'status': 'success',
+                'filename': filename,
+                'path': str(dst_path),
+                'size_bytes': stat.st_size,
+                'created_at': created_at,
+                'message': f"Sauvegarde créée : {filename}",
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
 
 

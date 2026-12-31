@@ -18,6 +18,20 @@
         <Monitor v-else :size="15" />
       </button>
 
+      <!-- 1-Click Local SQLite Backup (Admin only) -->
+      <button
+        v-if="isSuperAdmin"
+        type="button"
+        class="btn-icon btn-backup"
+        :disabled="isBackingUp"
+        @click="triggerBackup"
+        title="Sauvegarder la base locale (SQLite)"
+        aria-label="Sauvegarder la base locale (SQLite)"
+      >
+        <Loader2 v-if="isBackingUp" :size="15" class="spin-icon" />
+        <HardDriveDownload v-else :size="15" />
+      </button>
+
       <!-- Cloud Synchronization Button -->
       <div v-if="remoteConfigured" class="sync-wrapper">
         <button
@@ -73,15 +87,49 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { Plus, Award, ShieldCheck, Lock, RefreshCw, Moon, Sun, Monitor } from '@lucide/vue'
+import { Plus, Award, ShieldCheck, Lock, RefreshCw, Moon, Sun, Monitor, HardDriveDownload, Loader2 } from '@lucide/vue'
 import { useAuth } from '../composables/useAuth'
 import { useTheme } from '../composables/useTheme'
+import { useToast } from '../composables/useToast'
 import { SOLO_MODE } from '../config'
 import apiClient from '../api/client'
 
 const route = useRoute()
 const { user, isAuthenticated, isSuperAdmin, isCommunityManager } = useAuth()
 const { themeMode, cycleTheme } = useTheme()
+const toast = useToast()
+
+// Local SQLite backup state
+const isBackingUp = ref(false)
+
+const formatBackupSize = (bytes) => {
+  const num = Number(bytes)
+  if (!Number.isFinite(num) || num < 0) return ''
+  if (num >= 1024 * 1024) {
+    return `${(num / (1024 * 1024)).toFixed(2).replace('.', ',')} Mo`
+  }
+  return `${(num / 1024).toFixed(1).replace('.', ',')} Ko`
+}
+
+const triggerBackup = async () => {
+  if (isBackingUp.value) return
+  isBackingUp.value = true
+  try {
+    const res = await apiClient.post('/backup-db/')
+    const filename = res.data?.filename || 'sauvegarde.sqlite3'
+    const sizeLabel = formatBackupSize(res.data?.size_bytes)
+    const msg = sizeLabel
+      ? `Sauvegarde créée : ${filename} (${sizeLabel})`
+      : `Sauvegarde créée : ${filename}`
+    toast.success(msg)
+    window.dispatchEvent(new CustomEvent('database-backed-up', { detail: res.data }))
+  } catch (err) {
+    const msg = err.response?.data?.error || err.response?.data?.message || 'Échec de la sauvegarde locale SQLite.'
+    toast.error(msg)
+  } finally {
+    isBackingUp.value = false
+  }
+}
 
 const themeTitle = computed(() => {
   if (themeMode.value === 'dark') return 'Thème : Sombre (cliquer pour passer en Clair)'
@@ -216,7 +264,8 @@ const pageTitle = computed(() => PAGE_TITLES[route.name] || 'Licence Pro')
   gap: 0.75rem;
 }
 
-.btn-theme-toggle {
+.btn-theme-toggle,
+.btn-backup {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-sm);
@@ -225,7 +274,8 @@ const pageTitle = computed(() => PAGE_TITLES[route.name] || 'Licence Pro')
   color: var(--text-secondary);
 }
 
-.btn-theme-toggle:hover:not(:disabled) {
+.btn-theme-toggle:hover:not(:disabled),
+.btn-backup:hover:not(:disabled) {
   background: var(--bg-surface-2);
   border-color: var(--border-strong);
   color: var(--text-main);

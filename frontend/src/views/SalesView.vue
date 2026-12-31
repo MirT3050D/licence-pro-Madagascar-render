@@ -3324,8 +3324,9 @@ onUnmounted(() => {
   transition: background-color var(--transition-fast);
 }
 
+.sales-data-table tbody tr:hover td,
 .sales-data-table tbody tr:hover .td-sticky-actions {
-  background: #141e33;
+  background: var(--bg-surface-2);
 }
 
 /* Table Cells */

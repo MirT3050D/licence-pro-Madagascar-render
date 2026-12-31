@@ -988,6 +988,94 @@ class DiscountCalculationTests(TestCase):
         self.assertEqual(fin['marge_nette'], 77000.0)
 
 
+class BackupDatabaseTests(TestCase):
+    def setUp(self):
+        self.role_admin, _ = Role.objects.get_or_create(nom='admin', defaults={'label': 'Administrateur', 'point': 100})
+        self.role_vendeur, _ = Role.objects.get_or_create(nom='vendeur', defaults={'label': 'Vendeur', 'point': 10})
+        self.admin = Utilisateur.objects.create_user(
+            email='bkp_admin@test.com',
+            password='password123',
+            nom='Admin',
+            prenom='Backup',
+            role=self.role_admin,
+        )
+        self.vendeur = Utilisateur.objects.create_user(
+            email='bkp_vendeur@test.com',
+            password='password123',
+            nom='Vendeur',
+            prenom='Backup',
+            role=self.role_vendeur,
+        )
+        self.admin_api = APIClient()
+        self.admin_api.force_authenticate(user=self.admin)
+        self.vendeur_api = APIClient()
+        self.vendeur_api.force_authenticate(user=self.vendeur)
+
+    def _create_temp_sqlite(self, path):
+        import sqlite3
+        conn = sqlite3.connect(str(path))
+        try:
+            conn.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY, label TEXT)")
+            conn.execute("INSERT INTO sample (label) VALUES ('ok')")
+            conn.commit()
+        finally:
+            conn.close()
+
+    def test_non_admin_forbidden_get_and_post(self):
+        self.assertEqual(self.vendeur_api.get('/api/backup-db/').status_code, 403)
+        self.assertEqual(self.vendeur_api.post('/api/backup-db/', {}, format='json').status_code, 403)
+
+    def test_admin_get_and_post_creates_valid_sqlite_backup(self):
+        import sqlite3
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            backups_dir = tmp_path / 'backups'
+            temp_db = tmp_path / 'test_source.sqlite3'
+            self._create_temp_sqlite(temp_db)
+
+            with patch('sales.views._get_backups_dir', return_value=backups_dir), \
+                 patch('sales.views._get_sqlite_path', return_value=temp_db):
+                get_before = self.admin_api.get('/api/backup-db/')
+                self.assertEqual(get_before.status_code, 200, get_before.data)
+                self.assertTrue(get_before.data['is_sqlite'])
+                self.assertEqual(get_before.data['backup_count'], 0)
+                self.assertIsNone(get_before.data['last_backup'])
+                self.assertEqual(get_before.data['backups_dir'], str(backups_dir))
+                self.assertGreater(get_before.data['db_size_bytes'], 0)
+
+                post_res = self.admin_api.post('/api/backup-db/', {}, format='json')
+                self.assertEqual(post_res.status_code, 201, post_res.data)
+                self.assertEqual(post_res.data['status'], 'success')
+                self.assertTrue(post_res.data['filename'].endswith('.sqlite3'))
+                self.assertIn(post_res.data['filename'], post_res.data['message'])
+
+                backup_path = Path(post_res.data['path'])
+                self.assertTrue(backup_path.exists())
+                self.assertEqual(backup_path.parent, backups_dir)
+
+                conn = sqlite3.connect(str(backup_path))
+                try:
+                    check = conn.execute("PRAGMA integrity_check").fetchone()
+                    self.assertEqual(check[0].lower(), 'ok')
+                    row = conn.execute("SELECT label FROM sample").fetchone()
+                    self.assertEqual(row[0], 'ok')
+                finally:
+                    conn.close()
+
+                get_after = self.admin_api.get('/api/backup-db/')
+                self.assertEqual(get_after.status_code, 200, get_after.data)
+                self.assertTrue(get_after.data['is_sqlite'])
+                self.assertEqual(get_after.data['backup_count'], 1)
+                self.assertIsNotNone(get_after.data['last_backup'])
+                self.assertEqual(get_after.data['last_backup']['filename'], post_res.data['filename'])
+                self.assertEqual(get_after.data['last_backup']['size_bytes'], post_res.data['size_bytes'])
+                self.assertIsNotNone(get_after.data['last_backup']['created_at'])
+
+
 
 
 

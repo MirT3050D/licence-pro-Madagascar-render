@@ -138,6 +138,33 @@
               </span>
             </div>
           </div>
+
+          <div v-if="isSuperAdmin" class="backup-status-bar">
+            <div class="backup-status-info">
+              <HardDriveDownload :size="14" class="text-primary flex-shrink-0" />
+              <div class="backup-status-text">
+                <span v-if="backupStatus?.last_backup" class="backup-status-primary">
+                  Dernière sauvegarde : <strong class="tabular-nums">{{ formatBackupDate(backupStatus.last_backup.created_at) }}</strong>
+                  <span class="backup-count-pill tabular-nums">
+                    {{ backupStatus.backup_count }} {{ backupStatus.backup_count > 1 ? 'sauvegardes' : 'sauvegarde' }}
+                  </span>
+                </span>
+                <span v-else class="backup-status-empty">
+                  Aucune sauvegarde créée
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn btn-secondary btn-xs"
+              :disabled="isBackingUp"
+              @click="triggerBackup"
+            >
+              <RefreshCw v-if="isBackingUp" :size="12" class="spin-icon" />
+              <HardDriveDownload v-else :size="12" />
+              <span>{{ isBackingUp ? 'Sauvegarde...' : 'Sauvegarder maintenant' }}</span>
+            </button>
+          </div>
         </div>
 
         <!-- Right (Multi-user only): Habilitation & Permissions -->
@@ -495,7 +522,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   ShieldCheck,
   Mail,
@@ -507,6 +534,7 @@ import {
   Pencil,
   KeyRound,
   Database,
+  HardDriveDownload,
   ShoppingCart,
   TrendingUp,
   Users,
@@ -526,6 +554,10 @@ const toast = useToast()
 
 const loading = ref(false)
 const profileData = ref(null)
+
+// Local SQLite backup status
+const backupStatus = ref(null)
+const isBackingUp = ref(false)
 
 // Profile edit modal
 const showEditProfileModal = ref(false)
@@ -750,6 +782,64 @@ async function toggleUserActive(userItem) {
   }
 }
 
+async function loadBackupStatus() {
+  if (!isSuperAdmin.value) return
+  try {
+    const res = await apiClient.get('/backup-db/')
+    backupStatus.value = res.data
+  } catch {
+    backupStatus.value = null
+  }
+}
+
+function formatBackupDate(dateStr) {
+  if (!dateStr) return '—'
+  const d = new Date(dateStr)
+  if (Number.isNaN(d.getTime())) return '—'
+  const day = String(d.getDate()).padStart(2, '0')
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const hours = String(d.getHours()).padStart(2, '0')
+  const minutes = String(d.getMinutes()).padStart(2, '0')
+  return `${day}/${month} ${hours}:${minutes}`
+}
+
+function formatBackupSize(bytes) {
+  const num = Number(bytes)
+  if (!Number.isFinite(num) || num < 0) return ''
+  if (num >= 1024 * 1024) {
+    return `${(num / (1024 * 1024)).toFixed(2).replace('.', ',')} Mo`
+  }
+  return `${(num / 1024).toFixed(1).replace('.', ',')} Ko`
+}
+
+async function triggerBackup() {
+  if (isBackingUp.value) return
+  isBackingUp.value = true
+  try {
+    const res = await apiClient.post('/backup-db/')
+    const filename = res.data?.filename || 'sauvegarde.sqlite3'
+    const sizeLabel = formatBackupSize(res.data?.size_bytes)
+    toast.success(
+      sizeLabel
+        ? `Sauvegarde créée : ${filename} (${sizeLabel})`
+        : `Sauvegarde créée : ${filename}`
+    )
+    window.dispatchEvent(new CustomEvent('database-backed-up', { detail: res.data }))
+  } catch (err) {
+    toast.error(
+      err.response?.data?.error ||
+      err.response?.data?.message ||
+      'Échec de la sauvegarde locale SQLite.'
+    )
+  } finally {
+    isBackingUp.value = false
+  }
+}
+
+function handleDatabaseBackedUp() {
+  loadBackupStatus()
+}
+
 function formatDate(dateStr) {
   if (!dateStr) return '—'
   return new Date(dateStr).toLocaleString('fr-FR', {
@@ -762,11 +852,19 @@ function formatDate(dateStr) {
 }
 
 onMounted(async () => {
+  window.addEventListener('database-backed-up', handleDatabaseBackedUp)
   await loadProfileData()
+  if (isSuperAdmin.value) {
+    loadBackupStatus()
+  }
   if (!SOLO_MODE && isSuperAdmin.value) {
     loadRoles()
     loadUsers()
   }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('database-backed-up', handleDatabaseBackedUp)
 })
 </script>
 
@@ -994,6 +1092,56 @@ onMounted(async () => {
   font-weight: 700;
   color: var(--text-main);
   line-height: 1.2;
+}
+
+.backup-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+}
+
+.backup-status-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.backup-status-text {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.backup-status-primary strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.backup-status-empty {
+  color: var(--text-muted);
+}
+
+.backup-count-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.35rem;
+  padding: 0.08rem 0.45rem;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 600;
 }
 
 /* Multi-user Balance Card */

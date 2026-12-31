@@ -23,7 +23,7 @@ def home_view(request):
     })
 
 from rest_framework.routers import DefaultRouter
-from sales.views import MethodePaiementViewSet, FournisseurViewSet, SyncDatabaseView
+from sales.views import MethodePaiementViewSet, FournisseurViewSet, SyncDatabaseView, BackupDatabaseView
 
 payment_router = DefaultRouter()
 payment_router.register(r'', MethodePaiementViewSet, basename='methode-paiement-direct')
@@ -45,6 +45,7 @@ urlpatterns = [
     path('api/sync/', include([
         path('', SyncDatabaseView.as_view(), name='sync-database-root')
     ])),
+    path('api/backup-db/', BackupDatabaseView.as_view(), name='backup-database'),
     path('api/methodes-paiement/', include(payment_router.urls)),
     path('api/fournisseurs/', include(fournisseur_router.urls)),
 ]

@@ -1215,7 +1215,7 @@ onMounted(() => {
   max-width: 520px;
   width: 100%;
   padding: 1.75rem;
-  background: #0d1b2e;
+  background: var(--bg-surface-2);
   border: 1px solid var(--border-active);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
 }
