@@ -69,7 +69,7 @@ class DenormalizedPriceStatsTests(TestCase):
         self.assertEqual(cmd.prix_achat, Decimal('10000.00'))
 
         # 4. Vérifier que les statistiques et financials utilisent les prix figés
-        now = timezone.now()
+        now = timezone.localtime()
         financials = calculate_month_financials(year=now.year, month=now.month)
         self.assertEqual(financials['ca_total'], 50000.0)
         self.assertEqual(financials['marge_nette'], 30000.0)
@@ -982,7 +982,7 @@ class DiscountCalculationTests(TestCase):
         self.assertEqual(admin_row_a['chiffre_affaires'], 86000.0)
 
         # calculate_month_financials matches Dashboard net CA & margin
-        now = timezone.now()
+        now = timezone.localtime()
         fin = calculate_month_financials(year=now.year, month=now.month)
         self.assertEqual(fin['ca_total'], 102000.0)
         self.assertEqual(fin['marge_nette'], 77000.0)
@@ -1074,6 +1074,366 @@ class BackupDatabaseTests(TestCase):
                 self.assertEqual(get_after.data['last_backup']['filename'], post_res.data['filename'])
                 self.assertEqual(get_after.data['last_backup']['size_bytes'], post_res.data['size_bytes'])
                 self.assertIsNotNone(get_after.data['last_backup']['created_at'])
+
+
+class WalletBenefitsExportTests(TestCase):
+    def setUp(self):
+        self.role_admin, _ = Role.objects.get_or_create(nom='admin', defaults={'label': 'Administrateur', 'point': 100})
+        self.admin = Utilisateur.objects.create_user(
+            email='wallet_admin@test.com',
+            password='password123',
+            nom='Admin',
+            prenom='Wallet',
+            role=self.role_admin,
+        )
+        self.prov = Provenance.objects.create(label='Facebook')
+        self.client_obj = Client.objects.create(nom='Client Wallet', numero='0345555555', provenance=self.prov)
+        self.mvola = MethodePaiement.objects.create(label='MVola (Telma)')
+        self.orange = MethodePaiement.objects.create(label='Orange Money')
+        self.cash = MethodePaiement.objects.create(label='Espèces')
+        self.baobab = MethodePaiement.objects.create(label='Carte Mastercard / Baobab')
+        self.prod_a = Produit.objects.create(nom='Windows 11', prix_achat=Decimal('10000.00'))
+        self.prod_b = Produit.objects.create(nom='Office 2021', prix_achat=Decimal('5000.00'))
+
+    def test_normalize_wallet_code(self):
+        from sales.wallet_export import normalize_wallet_code
+
+        self.assertEqual(normalize_wallet_code('MVola (Telma)'), 'MVOLA')
+        self.assertEqual(normalize_wallet_code('Telma Mobile'), 'MVOLA')
+        self.assertEqual(normalize_wallet_code('Orange Money'), 'ORANGE_MONEY')
+        self.assertEqual(normalize_wallet_code('Airtel Money'), 'AIRTEL_MONEY')
+        self.assertEqual(normalize_wallet_code('Baobab Banque'), 'BAOBAB')
+        self.assertEqual(normalize_wallet_code('Virement bancaire'), 'BAOBAB')
+        self.assertEqual(normalize_wallet_code('Carte Mastercard'), 'BAOBAB')
+        self.assertEqual(normalize_wallet_code('Espèces'), 'CASH')
+        self.assertEqual(normalize_wallet_code('espèce'), 'CASH')
+        self.assertEqual(normalize_wallet_code('Cash / Main propre'), 'CASH')
+        self.assertEqual(normalize_wallet_code('Paiement liquide'), 'CASH')
+        self.assertEqual(normalize_wallet_code('Café-Chèque!'), 'CAFE_CHEQUE')
+        self.assertEqual(normalize_wallet_code(''), 'AUTRE')
+        self.assertEqual(normalize_wallet_code(None), 'AUTRE')
+        self.assertEqual(normalize_wallet_code('   ---   '), 'AUTRE')
+
+    def test_par_mois_includes_current_month_when_zero(self):
+        from sales.wallet_export import build_wallet_benefits_payload
+
+        now_local = timezone.localtime()
+        current_month_key = now_local.strftime('%Y-%m')
+
+        payload = build_wallet_benefits_payload()
+        self.assertEqual(payload['mois_courant'], current_month_key)
+        self.assertIn(current_month_key, payload['par_mois'])
+        self.assertEqual(payload['par_mois'][current_month_key], 0)
+        self.assertIsInstance(payload['par_mois'][current_month_key], int)
+        self.assertEqual(payload['benefice_mois_courant'], 0)
+        self.assertEqual(payload['items'], [])
+
+    def test_export_wallet_benefits_schema_discounts_and_sorting(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from django.test import override_settings
+        from sales.wallet_export import export_wallet_benefits
+
+        now_local = timezone.localtime()
+        current_month_key = now_local.strftime('%Y-%m')
+
+        # Sale 1 (2026-10, MVola):
+        # Line 1: 2 * 25000 = 50000, line discount fixed 5000 => 45000 (cost 2*10000 = 20000)
+        # Line 2: 1 * 20000 = 20000 (cost 5000)
+        # Subtotal = 65000, order discount 10000 => total = 55000
+        # Net benefit = 55000 - 25000 = 30000
+        dt_oct = timezone.make_aware(datetime(2026, 10, 15, 10, 30, 0))
+        v1 = Vente.objects.create(
+            date=dt_oct,
+            client=self.client_obj,
+            user_affilie=self.admin,
+            methode_paiement=self.mvola,
+            remise_type='fixed',
+            remise_valeur=Decimal('10000.00'),
+            remise_montant=Decimal('10000.00'),
+        )
+        Commande.objects.create(
+            vente=v1, produit=self.prod_a, quantite=2,
+            prix_unitaire=Decimal('25000.00'), prix_achat=Decimal('10000.00'),
+            remise_type='fixed', remise_valeur=Decimal('5000.00'), remise_montant=Decimal('5000.00'),
+            date=dt_oct,
+        )
+        Commande.objects.create(
+            vente=v1, produit=self.prod_b, quantite=1,
+            prix_unitaire=Decimal('20000.00'), prix_achat=Decimal('5000.00'),
+            date=dt_oct,
+        )
+
+        # Sale 2 (current month, Orange Money):
+        # 1 * 25000.50, cost 10000 => net benefit = 15000.5
+        v2 = Vente.objects.create(
+            date=now_local,
+            client=self.client_obj,
+            user_affilie=self.admin,
+            methode_paiement=self.orange,
+        )
+        Commande.objects.create(
+            vente=v2, produit=self.prod_a, quantite=1,
+            prix_unitaire=Decimal('25000.50'), prix_achat=Decimal('10000.00'),
+            date=now_local,
+        )
+
+        # Sale 3 (2026-09, MVola):
+        # 1 * 20000, cost 10000 => net benefit = 10000 (ensures par_mois chronological sort)
+        dt_sep = timezone.make_aware(datetime(2026, 9, 5, 9, 0, 0))
+        v3 = Vente.objects.create(
+            date=dt_sep,
+            client=self.client_obj,
+            user_affilie=self.admin,
+            methode_paiement=self.mvola,
+        )
+        Commande.objects.create(
+            vente=v3, produit=self.prod_a, quantite=1,
+            prix_unitaire=Decimal('20000.00'), prix_achat=Decimal('10000.00'),
+            date=dt_sep,
+        )
+
+        # Sale 4 (2026-10, Espèces -> CASH):
+        # 1 * 18000, cost 10000 => amount 18000, benefit 8000
+        dt_oct_cash = timezone.make_aware(datetime(2026, 10, 20, 14, 0, 0))
+        v4 = Vente.objects.create(
+            date=dt_oct_cash,
+            client=self.client_obj,
+            user_affilie=self.admin,
+            methode_paiement=self.cash,
+        )
+        Commande.objects.create(
+            vente=v4, produit=self.prod_b, quantite=1,
+            prix_unitaire=Decimal('18000.00'), prix_achat=Decimal('10000.00'),
+            date=dt_oct_cash,
+        )
+
+        # Sale 5 (2026-10, Carte Mastercard / Baobab -> BAOBAB):
+        # 1 * 12000, cost 5000 => amount 12000, benefit 7000
+        dt_oct_baobab = timezone.make_aware(datetime(2026, 10, 25, 16, 0, 0))
+        v5 = Vente.objects.create(
+            date=dt_oct_baobab,
+            client=self.client_obj,
+            user_affilie=self.admin,
+            methode_paiement=self.baobab,
+        )
+        Commande.objects.create(
+            vente=v5, produit=self.prod_b, quantite=1,
+            prix_unitaire=Decimal('12000.00'), prix_achat=Decimal('5000.00'),
+            date=dt_oct_baobab,
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_file = Path(tmpdir) / 'nested' / 'wallet_benefits.json'
+            with override_settings(WALLET_EXPORT_PATH=str(out_file), WALLET_EXPORT_MIN_VENTE_ID=0):
+                target_path, payload = export_wallet_benefits()
+
+            self.assertEqual(target_path, out_file)
+            self.assertTrue(out_file.exists())
+            data = json.loads(out_file.read_text(encoding='utf-8'))
+            self.assertEqual(data, payload)
+
+            self.assertEqual(data['source'], 'licence_pro_madagascar')
+            self.assertEqual(data['currency'], 'MGA')
+            self.assertIn('updated_at', data)
+            self.assertEqual(data['mois_courant'], current_month_key)
+            self.assertEqual(data['benefice_total'], 70000.5)
+            self.assertEqual(data['benefice_mois_courant'], 15000.5)
+
+            expected_mois_keys = sorted(['2026-09', '2026-10', current_month_key])
+            self.assertEqual(list(data['par_mois'].keys()), expected_mois_keys)
+            self.assertEqual(data['par_mois']['2026-09'], 10000)
+            self.assertEqual(data['par_mois']['2026-10'], 45000)
+            self.assertEqual(data['par_mois'][current_month_key], 15000.5)
+
+            # Canonical codes sorted by descending benefit:
+            # MVOLA: 30000 + 10000 = 40000
+            # ORANGE_MONEY: 15000.5
+            # CASH: 8000
+            # BAOBAB: 7000
+            self.assertEqual(list(data['par_mode_paiement'].items()), [
+                ('MVOLA', 40000),
+                ('ORANGE_MONEY', 15000.5),
+                ('CASH', 8000),
+                ('BAOBAB', 7000),
+            ])
+            # Whole numbers are ints, fractional is float
+            self.assertIsInstance(data['par_mois']['2026-10'], int)
+            self.assertIsInstance(data['par_mode_paiement']['MVOLA'], int)
+            self.assertIsInstance(data['benefice_total'], float)
+
+            # Verify items[] ordered chronologically by (date, id)
+            self.assertEqual(data['items'], [
+                {
+                    'external_ref': f'LPM-VENTE-{v3.id}',
+                    'date': '2026-09-05',
+                    'amount_mga': 20000,
+                    'benefice_mga': 10000,
+                    'wallet_code': 'MVOLA',
+                    'note': 'Windows 11 — Client Wallet',
+                },
+                {
+                    'external_ref': f'LPM-VENTE-{v1.id}',
+                    'date': '2026-10-15',
+                    'amount_mga': 55000,
+                    'benefice_mga': 30000,
+                    'wallet_code': 'MVOLA',
+                    'note': '2x Windows 11, Office 2021 — Client Wallet',
+                },
+                {
+                    'external_ref': f'LPM-VENTE-{v4.id}',
+                    'date': '2026-10-20',
+                    'amount_mga': 18000,
+                    'benefice_mga': 8000,
+                    'wallet_code': 'CASH',
+                    'note': 'Office 2021 — Client Wallet',
+                },
+                {
+                    'external_ref': f'LPM-VENTE-{v5.id}',
+                    'date': '2026-10-25',
+                    'amount_mga': 12000,
+                    'benefice_mga': 7000,
+                    'wallet_code': 'BAOBAB',
+                    'note': 'Office 2021 — Client Wallet',
+                },
+                {
+                    'external_ref': f'LPM-VENTE-{v2.id}',
+                    'date': now_local.strftime('%Y-%m-%d'),
+                    'amount_mga': 25000.5,
+                    'benefice_mga': 15000.5,
+                    'wallet_code': 'ORANGE_MONEY',
+                    'note': 'Windows 11 — Client Wallet',
+                },
+            ])
+
+    def test_min_vente_id_excludes_pre_reset_sales(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from django.test import override_settings
+        from sales.wallet_export import build_wallet_benefits_payload, export_wallet_benefits
+
+        now_local = timezone.localtime()
+        current_month_key = now_local.strftime('%Y-%m')
+
+        dt_sep = timezone.make_aware(datetime(2026, 9, 5, 9, 0, 0))
+        v1 = Vente.objects.create(
+            date=dt_sep,
+            client=self.client_obj,
+            user_affilie=self.admin,
+            methode_paiement=self.mvola,
+        )
+        Commande.objects.create(
+            vente=v1, produit=self.prod_a, quantite=1,
+            prix_unitaire=Decimal('30000.00'), prix_achat=Decimal('10000.00'),
+            date=dt_sep,
+        )
+
+        dt_oct = timezone.make_aware(datetime(2026, 10, 10, 10, 0, 0))
+        v2 = Vente.objects.create(
+            date=dt_oct,
+            client=self.client_obj,
+            user_affilie=self.admin,
+            methode_paiement=self.orange,
+        )
+        Commande.objects.create(
+            vente=v2, produit=self.prod_a, quantite=1,
+            prix_unitaire=Decimal('25000.00'), prix_achat=Decimal('10000.00'),
+            date=dt_oct,
+        )
+
+        v3 = Vente.objects.create(
+            date=now_local,
+            client=self.client_obj,
+            user_affilie=self.admin,
+            methode_paiement=self.cash,
+        )
+        Commande.objects.create(
+            vente=v3, produit=self.prod_b, quantite=1,
+            prix_unitaire=Decimal('15000.00'), prix_achat=Decimal('5000.00'),
+            date=now_local,
+        )
+
+        with override_settings(WALLET_EXPORT_MIN_VENTE_ID=v2.id):
+            payload = build_wallet_benefits_payload()
+
+        expected_keys = {
+            'source',
+            'currency',
+            'updated_at',
+            'benefice_total',
+            'mois_courant',
+            'benefice_mois_courant',
+            'par_mois',
+            'par_mode_paiement',
+            'items',
+        }
+        self.assertEqual(set(payload.keys()), expected_keys)
+        self.assertEqual(
+            [item['external_ref'] for item in payload['items']],
+            [f'LPM-VENTE-{v2.id}', f'LPM-VENTE-{v3.id}'],
+        )
+        self.assertEqual(payload['benefice_total'], 25000)
+        self.assertEqual(payload['benefice_mois_courant'], 10000)
+        self.assertNotIn('2026-09', payload['par_mois'])
+        self.assertEqual(payload['par_mois']['2026-10'], 15000)
+        self.assertEqual(payload['par_mois'][current_month_key], 10000)
+        self.assertEqual(
+            list(payload['par_mode_paiement'].items()),
+            [('ORANGE_MONEY', 15000), ('CASH', 10000)],
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_file = Path(tmpdir) / 'wallet_benefits.json'
+            with override_settings(WALLET_EXPORT_PATH=str(out_file), WALLET_EXPORT_MIN_VENTE_ID=v2.id):
+                _, exported = export_wallet_benefits()
+                self.assertEqual(
+                    [item['external_ref'] for item in exported['items']],
+                    [f'LPM-VENTE-{v2.id}', f'LPM-VENTE-{v3.id}'],
+                )
+                _, exported_all = export_wallet_benefits(min_vente_id=0)
+                self.assertEqual(
+                    [item['external_ref'] for item in exported_all['items']],
+                    [f'LPM-VENTE-{v1.id}', f'LPM-VENTE-{v2.id}', f'LPM-VENTE-{v3.id}'],
+                )
+                data_on_disk = json.loads(out_file.read_text(encoding='utf-8'))
+                self.assertEqual(data_on_disk, exported_all)
+
+    def test_signals_schedule_wallet_export_on_commit_create_and_delete(self):
+        from unittest.mock import patch
+
+        with patch('sales.signals.trigger_async_wallet_export') as mock_wallet, \
+             patch('sales.signals.trigger_async_sheet_sync') as mock_sheet:
+            with self.captureOnCommitCallbacks(execute=True) as callbacks:
+                v = Vente.objects.create(
+                    client=self.client_obj,
+                    user_affilie=self.admin,
+                    methode_paiement=self.mvola,
+                )
+            self.assertGreaterEqual(len(callbacks), 1)
+            self.assertEqual(mock_wallet.call_count, 1)
+            self.assertEqual(mock_sheet.call_count, 1)
+
+            mock_wallet.reset_mock()
+            mock_sheet.reset_mock()
+
+            with self.captureOnCommitCallbacks(execute=True) as callbacks_del:
+                v.delete()
+            self.assertGreaterEqual(len(callbacks_del), 1)
+            self.assertEqual(mock_wallet.call_count, 1)
+            self.assertEqual(mock_sheet.call_count, 1)
+
+        # Even if instance.date is None on delete/save signal, wallet export still registers
+        with patch('sales.signals.trigger_async_wallet_export') as mock_wallet_no_date, \
+             patch('sales.signals.trigger_async_sheet_sync') as mock_sheet_no_date:
+            from sales.signals import on_vente_change
+            dummy = Vente(id=999, date=None)
+            with self.captureOnCommitCallbacks(execute=True) as callbacks_no_date:
+                on_vente_change(Vente, dummy)
+            self.assertEqual(len(callbacks_no_date), 1)
+            self.assertEqual(mock_wallet_no_date.call_count, 1)
+            self.assertEqual(mock_sheet_no_date.call_count, 0)
 
 
 

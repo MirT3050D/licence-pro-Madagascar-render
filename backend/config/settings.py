@@ -213,3 +213,10 @@ CORS_ALLOWED_ORIGIN_REGEXES = [
 # Intégration Google Sheet Webhook
 GOOGLE_SHEET_WEBHOOK_URL = os.getenv('GOOGLE_SHEET_WEBHOOK_URL', '')
 
+# Export automatique des bénéfices vers l'app Wallet
+WALLET_EXPORT_PATH = (
+    os.getenv('WALLET_EXPORT_PATH', '').strip()
+    or str(BASE_DIR / 'exports' / 'wallet_benefits.json')
+)
+WALLET_EXPORT_MIN_VENTE_ID = int(os.getenv('WALLET_EXPORT_MIN_VENTE_ID', '68') or 0)
+

@@ -22,7 +22,7 @@ def calculate_month_financials(year=None, month=None):
     """
     from sales.models import Vente, Commande, MediaBuyerCommission, CommunityManagerCommission
 
-    now = timezone.now()
+    now = timezone.localtime()
     if year is None:
         year = now.year
     if month is None:
@@ -142,7 +142,7 @@ def sync_month_to_google_sheet(year=None, month=None, webhook_url=None):
     Envoie le montant calculé (Marge - Commission MB - Commission CM) vers le Webhook Google Sheet.
     Format du mois : "October 2026" (nom complet en anglais du mois + année).
     """
-    now = timezone.now()
+    now = timezone.localtime()
     if year is None:
         year = now.year
     if month is None:
@@ -207,7 +207,7 @@ def sync_all_months(start_year=2026, start_month=9, webhook_url=None):
     jusqu'au mois courant vers le Webhook Google Sheet en un seul lot (batch).
     """
     import calendar
-    now = timezone.now()
+    now = timezone.localtime()
     url = webhook_url or getattr(settings, 'GOOGLE_SHEET_WEBHOOK_URL', '')
     if not url:
         logger.warning("GOOGLE_SHEET_WEBHOOK_URL n'est pas configuré. Synchronisation ignorée.")
@@ -298,7 +298,7 @@ def trigger_async_sheet_sync(year=None, month=None, delay=1.0):
     Utilise un debounce de `delay` seconde(s) pour regrouper les rafales de signaux
     (ex: création d'une vente avec plusieurs lignes de commande).
     """
-    now = timezone.now()
+    now = timezone.localtime()
     y = year or now.year
     m = month or now.month
 
